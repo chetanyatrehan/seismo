@@ -164,6 +164,15 @@ export component AppTable inherits Rectangle {
     callback select(string);
     callback toggle(string);
 
+    // Scrolls the list just enough to show the rows between top and bottom (list coordinates).
+    public function scroll-to-rows(top: length, bottom: length) {
+        if (top < -apps-list.content-y) {
+            apps-list.content-y = -top;
+        } else if (bottom > -apps-list.content-y + apps-list.visible-height) {
+            apps-list.content-y = -(bottom - apps-list.visible-height);
+        }
+    }
+
     background: Theme.sheet;
     border-width: 1px;
     border-color: Theme.rule-strong;
@@ -184,7 +193,7 @@ export component AppTable inherits Rectangle {
             HeaderCell { text: "I/O"; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
         }
         Rectangle { height: 1px; background: Theme.rule-strong; }
-        ListView {
+        apps-list := ListView {
             vertical-stretch: 1;
             accessible-role: list;
             accessible-label: "Apps";

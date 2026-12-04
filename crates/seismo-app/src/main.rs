@@ -7,18 +7,22 @@
 // Release builds are GUI apps, so Windows does not open a console window next to them.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod end_task;
 mod view;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use seismo_collect::Collector;
+use seismo_collect::actions::{EndError, end_process};
+use seismo_collect::details::exe_path;
 use seismo_collect::system::{MemoryStatus, local_clock, memory_status};
+use seismo_core::end::{PlanContext, plan, with_descendants};
 use seismo_core::format;
-use seismo_core::group::{SortBy, group_processes, matches_filter, sort_groups};
-use seismo_core::process::Snapshot;
+use seismo_core::group::{AppGroup, SortBy, group_processes, matches_filter, sort_groups};
+use seismo_core::process::{ProcessKey, Snapshot};
 use seismo_core::rate::{process_rates, system_cpu_percent};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
@@ -53,7 +57,18 @@ struct State {
     selected: String,
     rows: Rc<VecModel<Row>>,
     strips: Rc<VecModel<StripData>>,
+    /// The rows as last shown, filtered and sorted.
+    groups: Vec<AppGroup>,
+    /// Id, top and bottom of every row as last shown, for keyboard movement.
+    layout: Vec<(String, f32, f32)>,
+    /// What the open confirmation would end: a name and the processes, in order.
+    pending: Option<(String, Vec<ProcessKey>)>,
+    /// A message for the status bar, with the time it was set.
+    message: Option<(String, Instant)>,
 }
+
+/// How long a result message stays in the status bar.
+const MESSAGE_FOR: Duration = Duration::from_secs(8);
 
 impl State {
     fn new() -> Self {
@@ -72,6 +87,10 @@ impl State {
             selected: String::new(),
             rows: Rc::new(VecModel::default()),
             strips: Rc::new(VecModel::default()),
+            groups: Vec::new(),
+            layout: Vec::new(),
+            pending: None,
+            message: None,
         }
     }
 
@@ -101,7 +120,7 @@ impl State {
     }
 
     /// Rebuilds the rows and strips from the latest two samples and pushes them to the UI.
-    fn render(&self, ui: &MainWindow) {
+    fn render(&mut self, ui: &MainWindow) {
         let Some(current) = &self.current else { return };
         let rates = match &self.previous {
             Some(previous) => process_rates(previous, current),
@@ -114,11 +133,10 @@ impl State {
             own_pid: std::process::id(),
             windows_dir: self.collector.windows_dir(),
         };
-        let rows: Vec<Row> = view::rows(&groups, &self.expanded, &ctx)
-            .into_iter()
-            .map(to_slint_row)
-            .collect();
-        self.rows.set_vec(rows);
+        let models = view::rows(&groups, &self.expanded, &ctx);
+        self.layout = view::layout(&models);
+        self.rows
+            .set_vec(models.into_iter().map(to_slint_row).collect::<Vec<Row>>());
 
         let (cpu_path, cpu_pen) = self.cpu.path(100.0);
         let (mem_path, mem_pen) = self.mem.path(100.0);
@@ -166,9 +184,11 @@ impl State {
             .map_or(0.0, |r| r.cpu_percent);
         let my_memory = me.map_or(0, |p| p.private_working_set);
         ui.set_clock(local_clock().into());
-        ui.set_status_left(
-            "I/O counts all reads and writes, including network and devices.".into(),
-        );
+        let left = match &self.message {
+            Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
+            _ => "I/O counts all reads and writes, including network and devices.".to_string(),
+        };
+        ui.set_status_left(left.into());
         ui.set_status_right(
             format!(
                 "{} processes · {} apps shown · Seismo {} · {}",
@@ -182,6 +202,99 @@ impl State {
         ui.set_selected_id(self.selected.as_str().into());
         ui.set_sort_column(column_of(self.sort));
         ui.set_sort_descending(self.descending);
+        self.groups = groups;
+    }
+
+    /// The selected row as a name and its processes; with `tree`, also everything they
+    /// started, children first.
+    fn selected_targets(&self, tree: bool) -> Option<(String, Vec<ProcessKey>)> {
+        let current = self.current.as_ref()?;
+        let (name, roots) = if let Some(rest) = self.selected.strip_prefix("pid:") {
+            let (pid, created) = rest.split_once(':')?;
+            let key = ProcessKey {
+                pid: pid.parse().ok()?,
+                create_time: created.parse().ok()?,
+            };
+            let name = current
+                .processes
+                .iter()
+                .find(|p| p.key() == key)?
+                .name
+                .clone();
+            (name, vec![key])
+        } else {
+            let g = self.groups.iter().find(|g| g.id == self.selected)?;
+            (g.title.clone(), g.members.iter().map(|m| m.key).collect())
+        };
+        let keys = if tree {
+            with_descendants(&current.processes, &roots)
+        } else {
+            roots
+        };
+        Some((name, keys))
+    }
+
+    /// Opens the confirmation for the selected row.
+    fn request_end(&mut self, ui: &MainWindow, tree: bool) {
+        let Some((name, keys)) = self.selected_targets(tree) else {
+            return;
+        };
+        let Some(current) = &self.current else { return };
+        let lookup = |pid| exe_path(pid);
+        let ctx = PlanContext {
+            own_pid: std::process::id(),
+            windows_dir: self.collector.windows_dir(),
+            exe_path: &lookup,
+        };
+        let plan = plan(&current.processes, &keys, &ctx);
+        let d = end_task::dialog(&name, &plan, tree);
+        ui.set_dialog_title(d.title.into());
+        ui.set_dialog_body(d.body.into());
+        ui.set_dialog_details(d.details.into());
+        ui.set_dialog_caution(d.caution.into());
+        ui.set_dialog_confirm_text(d.confirm_text.into());
+        ui.set_dialog_can_confirm(d.can_confirm);
+        ui.set_dialog_visible(true);
+        self.pending = d
+            .can_confirm
+            .then(|| (name, plan.to_end.iter().map(|t| t.key).collect()));
+    }
+
+    /// Ends what the confirmation listed, then samples again so the rows update at once.
+    fn confirm_end(&mut self, ui: &MainWindow) {
+        ui.set_dialog_visible(false);
+        let Some((name, keys)) = self.pending.take() else {
+            return;
+        };
+        let mut outcome = end_task::Outcome::default();
+        for key in keys {
+            match end_process(key) {
+                Ok(()) => outcome.ended += 1,
+                Err(EndError::Exited) => outcome.already_gone += 1,
+                Err(EndError::NeedsAdmin) => outcome.needs_admin += 1,
+                Err(EndError::Failed(_)) => outcome.failed += 1,
+            }
+        }
+        self.message = Some((end_task::message(&name, outcome), Instant::now()));
+        self.sample();
+        self.render(ui);
+    }
+
+    fn cancel_end(&mut self, ui: &MainWindow) {
+        self.pending = None;
+        ui.set_dialog_visible(false);
+    }
+
+    /// Moves the selection with the arrow keys and scrolls it into view.
+    fn move_selection(&mut self, ui: &MainWindow, delta: i32) {
+        let Some(id) = view::step(&self.layout, &self.selected, delta) else {
+            return;
+        };
+        if let Some((_, top, bottom)) = self.layout.iter().find(|(i, _, _)| *i == id) {
+            ui.invoke_ensure_row_visible(*top, *bottom);
+        }
+        ui.set_selected_id(id.as_str().into());
+        self.selected = id;
     }
 }
 
@@ -362,6 +475,38 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         if let Some(ui) = weak.upgrade() {
             s.render(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_request_end(move |tree| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().request_end(&ui, tree);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_confirm_end(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().confirm_end(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_cancel_end(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().cancel_end(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_move_selection(move |delta| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().move_selection(&ui, delta);
         }
     });
 

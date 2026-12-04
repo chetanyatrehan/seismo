@@ -114,6 +114,38 @@ pub fn rows(groups: &[AppGroup], expanded: &HashSet<String>, ctx: &Context<'_>) 
     out
 }
 
+/// Row heights in the table, in logical pixels; they must match `ui/table.slint`.
+const GROUP_ROW: f32 = 30.0;
+const CHILD_ROW: f32 = 26.0;
+
+/// The id, top and bottom of every row, so the UI can scroll a row into view.
+pub fn layout(rows: &[RowModel]) -> Vec<(String, f32, f32)> {
+    let mut top = 0.0;
+    rows.iter()
+        .map(|r| {
+            let h = if r.child { CHILD_ROW } else { GROUP_ROW };
+            let entry = (r.id.clone(), top, top + h);
+            top += h;
+            entry
+        })
+        .collect()
+}
+
+/// The id of the row `delta` rows away from `selected`, staying inside the list. With no
+/// selection, moving down selects the first row and moving up the last.
+pub fn step(layout: &[(String, f32, f32)], selected: &str, delta: i32) -> Option<String> {
+    if layout.is_empty() {
+        return None;
+    }
+    let last = layout.len() as i64 - 1;
+    let next = match layout.iter().position(|(id, _, _)| id == selected) {
+        Some(i) => (i as i64 + i64::from(delta)).clamp(0, last),
+        None if delta < 0 => last,
+        None => 0,
+    };
+    Some(layout[next as usize].0.clone())
+}
+
 /// A rolling window of the last [`HISTORY`] values.
 #[derive(Clone, Debug)]
 pub struct Trace {
@@ -238,6 +270,37 @@ mod tests {
         let r = rows(&gs, &HashSet::new(), &CTX);
         assert!(r[0].protected && r[0].summary.ends_with(", protected"));
         assert!(!r[1].protected);
+    }
+
+    #[test]
+    fn layout_and_keyboard_steps_follow_the_rows() {
+        let gs = vec![
+            group(
+                "app:a.exe",
+                "A",
+                vec![member(10, "a.exe", 1.0), member(11, "a.exe", 1.0)],
+            ),
+            group("app:b.exe", "B", vec![member(20, "b.exe", 1.0)]),
+        ];
+        let r = rows(&gs, &HashSet::from(["app:a.exe".to_string()]), &CTX);
+        let l = layout(&r);
+        assert_eq!(l.len(), 4);
+        assert_eq!((l[1].1, l[1].2), (30.0, 56.0), "child rows are 26 px tall");
+        assert_eq!(l[3].2, 112.0);
+        assert_eq!(step(&l, "app:a.exe", 1).as_deref(), Some("pid:10:1"));
+        assert_eq!(
+            step(&l, "app:b.exe", 1).as_deref(),
+            Some("app:b.exe"),
+            "stays on the last row"
+        );
+        assert_eq!(
+            step(&l, "app:a.exe", -1).as_deref(),
+            Some("app:a.exe"),
+            "stays on the first row"
+        );
+        assert_eq!(step(&l, "", 1).as_deref(), Some("app:a.exe"));
+        assert_eq!(step(&l, "", -1).as_deref(), Some("app:b.exe"));
+        assert_eq!(step(&[], "", 1), None);
     }
 
     #[test]

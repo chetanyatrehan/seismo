@@ -2,6 +2,7 @@ import { Theme, Label, Num } from "theme.slint";
 import { Strip } from "strip.slint";
 import { Rail, Page } from "rail.slint";
 import { AppTable, Row, Column } from "table.slint";
+import { Btn, ConfirmDialog } from "controls.slint";
 
 export { Row, Column, Page }
 
@@ -98,10 +99,37 @@ export component MainWindow inherits Window {
     in property <string> status-left;
     in property <string> status-right;
 
+    // The end-task confirmation.
+    in property <bool> dialog-visible;
+    in property <string> dialog-title;
+    in property <string> dialog-body;
+    in property <string> dialog-details;
+    in property <string> dialog-caution;
+    in property <string> dialog-confirm-text;
+    in property <bool> dialog-can-confirm;
+
     callback filter-changed(string);
     callback sort(Column);
     callback select(string);
     callback toggle(string);
+    // End the selected app or process; with tree, also everything it started.
+    callback request-end(bool);
+    callback confirm-end();
+    callback cancel-end();
+    // Move the selection up (-1) or down (+1).
+    callback move-selection(int);
+
+    public function ensure-row-visible(top: length, bottom: length) {
+        table.scroll-to-rows(top, bottom);
+    }
+
+    changed dialog-visible => {
+        if (self.dialog-visible) {
+            dialog.focus-cancel();
+        } else {
+            keys.focus();
+        }
+    }
 
     // Keyboard shortcuts that work anywhere in the window.
     keys := FocusScope {
@@ -109,6 +137,23 @@ export component MainWindow inherits Window {
             if (event.text == "/" && !filter.focused) {
                 root.page = Page.live;
                 filter.focus-input();
+                return accept;
+            }
+            if (root.dialog-visible) {
+                if (event.text == Key.Escape) {
+                    root.cancel-end();
+                    return accept;
+                }
+                return reject;
+            }
+            if (event.text == Key.UpArrow) { root.move-selection(-1); return accept; }
+            if (event.text == Key.DownArrow) { root.move-selection(1); return accept; }
+            if (event.text == Key.Delete && !filter.focused) {
+                root.request-end(event.modifiers.shift);
+                return accept;
+            }
+            if (event.text == Key.Escape && filter.focused && filter.text == "") {
+                keys.focus();
                 return accept;
             }
             if (event.text == Key.Escape && filter.text != "") {
@@ -146,6 +191,12 @@ export component MainWindow inherits Window {
                         Text { text: "Live"; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
                         Num { text: "every 1 s · " + root.clock; font-size: 12px; color: Theme.ink-2; }
                         Rectangle { horizontal-stretch: 1; }
+                        Btn {
+                            text: "End task";
+                            enabled: root.selected-id != "";
+                            y: 1px;
+                            clicked => { root.request-end(false); }
+                        }
                         filter := FilterBox {
                             y: 1px;
                             edited(text) => { root.filter-changed(text); }
@@ -175,7 +226,7 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    AppTable {
+                    table := AppTable {
                         vertical-stretch: 1;
                         rows: root.rows;
                         selected-id: root.selected-id;
@@ -209,6 +260,18 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+
+    dialog := ConfirmDialog {
+        visible: root.dialog-visible;
+        title: root.dialog-title;
+        body: root.dialog-body;
+        details: root.dialog-details;
+        caution: root.dialog-caution;
+        confirm-text: root.dialog-confirm-text;
+        can-confirm: root.dialog-can-confirm;
+        confirm => { root.confirm-end(); }
+        cancel => { root.cancel-end(); }
     }
 
     init => { keys.focus(); }
