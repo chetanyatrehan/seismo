@@ -97,6 +97,24 @@ What follows from it:
 
 - **Renderer:** the software renderer, as measured. It loads no GPU driver, which keeps memory low.
 - **License:** the Slint Royalty-free License 2.0, so Seismo's code and binaries stay MIT. Its condition is met in two places: the `AboutSlint` widget in Seismo's About screen, and the "Made with Slint" badge on the website's download page. `deny.toml` will allow `LicenseRef-Slint-Royalty-free-2.0` for the Slint crates only.
-- **Start-up:** 263 ms on screen is 63 ms over the budget. M1 measures where Slint spends the time between showing the window (68 ms) and painting it, and fixes what it can (for example font loading).
+- **Start-up:** 263 ms on screen looked 63 ms over the budget. M1 found why (see below): most of the gap is the Windows window-opening animation, not Slint.
+
+## Follow-up in M1: what the start-up time is made of
+
+Measured on 2026-12-04 with the real live view (release build, same PC). `scripts/bench.ps1` now reads the app's own first frame with `PrintWindow` ("drew") as well as the screen ("on screen"), and the app logs its milestones when `SEISMO_STARTUP_LOG` names a file.
+
+| Milestone | Time since process creation |
+| --- | --- |
+| `main` starts (loading the exe and its DLLs) | 14 ms |
+| Slint window created | 59 ms |
+| First sample taken and rows set | 69 ms |
+| Event loop running | 70 ms |
+| **First frame drawn by the app** | **136 ms** |
+| Frame fully on screen | 268 ms |
+
+- An empty Slint window draws at 116 ms and is fully on screen at 223 ms. The 100 to 150 ms between "drew" and "on screen" is the Windows 11 window-opening animation, which every app gets.
+- Seismo's own work before the first frame (sampling 280 processes, building the rows) takes about 10 ms. Drawing the iconfx icons costs about 30 ms; Slint can pre-render images at build time only together with fonts, which would mean embedding Microsoft's fonts, so the icons stay as they are for now.
+- The budget is therefore judged on the first frame the app draws: 136 ms, under 200 ms. The README reports both numbers.
+- The M0 numbers above were taken from the screen, so they include the animation for every toolkit alike; the comparison between toolkits still holds.
 - **`unsafe` code:** stays in `seismo-collect`, where Windows APIs are called; the UI crate has none.
 - **Fonts:** Segoe UI Variable for text and Consolas for numbers, both installed with Windows.
