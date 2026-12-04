@@ -1,0 +1,12 @@
+[package]
+name = "seismo-diagnose"
+description = "Plain-language rules that explain why the PC is slow."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

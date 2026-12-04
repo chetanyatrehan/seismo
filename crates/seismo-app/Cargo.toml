@@ -1,0 +1,16 @@
+[package]
+name = "seismo-app"
+description = "Seismo, a fast task manager for Windows that remembers what slowed your PC down."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "seismo"
+path = "src/main.rs"
+
+[lints]
+workspace = true

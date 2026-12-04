@@ -1,0 +1,4 @@
+# Store and check out text files with LF so Windows and CI produce identical diffs.
+* text=auto eol=lf
+*.ico binary
+*.png binary

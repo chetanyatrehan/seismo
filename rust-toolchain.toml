@@ -1,0 +1,7 @@
+# Everyone, including CI, builds with exactly this toolchain. rustup installs it
+# automatically the first time a cargo command runs in this folder.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"

@@ -1,0 +1,7 @@
+# Seismo never uses the network. Clippy rejects the standard library's socket types,
+# and deny.toml bans HTTP, TLS and socket crates.
+disallowed-types = [
+  { path = "std::net::TcpStream", reason = "Seismo has no network access." },
+  { path = "std::net::TcpListener", reason = "Seismo has no network access." },
+  { path = "std::net::UdpSocket", reason = "Seismo has no network access." },
+]
