@@ -8,11 +8,13 @@
 
 #![cfg(windows)]
 
-
 mod bytes;
+mod collector;
 mod handle;
 
 pub mod details;
 pub mod processes;
 pub mod services;
 pub mod system;
+
+pub use collector::Collector;
