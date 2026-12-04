@@ -15,6 +15,8 @@ export struct Row {
     mem-heat: float,
     io: string,
     io-heat: float,
+    gpu: string,
+    gpu-heat: float,
     // Busy for a while: the number is drawn in red ink.
     hot: bool,
     // A section title such as "Apps (3)".
@@ -33,7 +35,7 @@ export struct Row {
     summary: string,
 }
 
-export enum Column { name, procs, cpu, memory, io }
+export enum Column { name, procs, cpu, memory, io, gpu }
 
 // Column widths, shared by the header and the rows. Row heights must match `src/view.rs`.
 global Cols {
@@ -41,6 +43,7 @@ global Cols {
     out property <length> cpu: 96px;
     out property <length> memory: 108px;
     out property <length> io: 100px;
+    out property <length> gpu: 78px;
     out property <length> gap: 2px;
 }
 
@@ -252,6 +255,7 @@ component RowView inherits Rectangle {
         HeatCell { width: Cols.cpu; text: root.data.cpu; heat: root.data.cpu-heat; hot: root.data.hot; dim: root.data.child; }
         HeatCell { width: Cols.memory; text: root.data.memory; heat: root.data.mem-heat; dim: root.data.child; }
         HeatCell { width: Cols.io; text: root.data.io; heat: root.data.io-heat; dim: root.data.child; }
+        HeatCell { width: Cols.gpu; text: root.data.gpu; heat: root.data.gpu-heat; dim: root.data.child; }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
 }
@@ -265,6 +269,7 @@ export component AppTable inherits Rectangle {
     in property <string> cpu-total;
     in property <string> mem-total;
     in property <string> io-total;
+    in property <string> gpu-total;
     callback sort(Column);
     callback select(string);
     callback toggle(string);
@@ -296,6 +301,7 @@ export component AppTable inherits Rectangle {
             HeaderCell { text: "CPU"; total: root.cpu-total; right: true; width: Cols.cpu; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
             HeaderCell { text: "MEMORY"; total: root.mem-total; right: true; width: Cols.memory; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
             HeaderCell { text: "I/O"; total: root.io-total; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
+            HeaderCell { text: "GPU"; total: root.gpu-total; right: true; width: Cols.gpu; sorted: root.sort-column == Column.gpu; descending: root.sort-descending; clicked => { root.sort(Column.gpu); } }
         }
         Rectangle { height: 1px; background: Theme.rule-strong; }
         apps-list := ListView {

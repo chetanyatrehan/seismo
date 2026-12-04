@@ -17,6 +17,7 @@ const HOT_CPU: f64 = 25.0;
 const FULL_CPU: f64 = 25.0;
 const FULL_MEMORY_SHARE: f64 = 0.10;
 const FULL_IO: f64 = 20.0 * 1_048_576.0;
+const FULL_GPU: f64 = 50.0;
 
 /// One table line, before it is handed to Slint.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +32,8 @@ pub struct RowModel {
     pub mem_heat: f32,
     pub io: String,
     pub io_heat: f32,
+    pub gpu: String,
+    pub gpu_heat: f32,
     pub hot: bool,
     /// A section title such as "Apps (3)", not an app.
     pub header: bool,
@@ -59,6 +62,8 @@ impl RowModel {
             mem_heat: 0.0,
             io: String::new(),
             io_heat: 0.0,
+            gpu: String::new(),
+            gpu_heat: 0.0,
             hot: false,
             header: true,
             child: false,
@@ -140,6 +145,8 @@ fn push_group(
         mem_heat: heat(g.memory as f64, mem_full),
         io: format::rate(g.io_per_sec),
         io_heat: heat(g.io_per_sec, FULL_IO),
+        gpu: format::percent(g.gpu_percent),
+        gpu_heat: heat(g.gpu_percent, FULL_GPU),
         hot: g.cpu_percent >= HOT_CPU,
         header: false,
         child: false,
@@ -174,6 +181,8 @@ fn push_group(
             mem_heat: heat(m.memory as f64, mem_full),
             io: format::rate(m.io_per_sec),
             io_heat: heat(m.io_per_sec, FULL_IO),
+            gpu: format::percent(m.gpu_percent),
+            gpu_heat: heat(m.gpu_percent, FULL_GPU),
             hot: m.cpu_percent >= HOT_CPU,
             header: false,
             child: true,
@@ -322,6 +331,7 @@ mod tests {
             cpu_percent: cpu,
             memory: 100 * MB,
             io_per_sec: 0.0,
+            gpu_percent: 0.0,
         }
     }
 
@@ -334,6 +344,7 @@ mod tests {
             cpu_percent: members.iter().map(|m| m.cpu_percent).sum(),
             memory: members.iter().map(|m| m.memory).sum(),
             io_per_sec: 0.0,
+            gpu_percent: members.iter().map(|m| m.gpu_percent).sum(),
             section,
             members,
         }

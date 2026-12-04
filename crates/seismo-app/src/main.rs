@@ -53,6 +53,9 @@ struct State {
     cpu: Trace,
     mem: Trace,
     io: Trace,
+    disk: Trace,
+    net: Trace,
+    gpu: Trace,
     sort: SortBy,
     descending: bool,
     filter: String,
@@ -89,6 +92,9 @@ impl State {
             cpu: Trace::default(),
             mem: Trace::default(),
             io: Trace::default(),
+            disk: Trace::default(),
+            net: Trace::default(),
+            gpu: Trace::default(),
             sort: SortBy::Cpu,
             descending: true,
             filter: String::new(),
@@ -123,6 +129,11 @@ impl State {
                 .sum();
             self.io.push(io);
         }
+        let d = &snapshot.devices;
+        self.disk.push(d.disk_active_percent);
+        self.net
+            .push(d.network_received_per_sec + d.network_sent_per_sec);
+        self.gpu.push(d.gpu_percent);
         if self.memory.total > 0 {
             self.mem
                 .push(self.memory.used() as f64 / self.memory.total as f64 * 100.0);
@@ -171,10 +182,19 @@ impl State {
 
         let (cpu_path, cpu_pen) = self.cpu.path(100.0);
         let (mem_path, mem_pen) = self.mem.path(100.0);
-        // I/O has no fixed maximum: scale to the busiest second shown, at least 1 MB/s.
-        let (io_path, io_pen) = self.io.path(self.io.max().max(1_048_576.0));
+        let (disk_path, disk_pen) = self.disk.path(100.0);
+        let (gpu_path, gpu_pen) = self.gpu.path(100.0);
+        // The network has no fixed maximum: scale to the busiest second shown, at least
+        // 1 Mb/s (125,000 bytes per second).
+        let (net_path, net_pen) = self.net.path(self.net.max().max(125_000.0));
         let gb = |bytes: u64| format!("{:.1}", bytes as f64 / 1_073_741_824.0);
-        let (value, unit) = split_unit(&format::rate(self.io.last()));
+        let d = &current.devices;
+        let (net_value, net_unit) = split_unit(&format::bits(self.net.last()));
+        let gpu_detail = match (d.gpu_engine.as_str(), d.gpu_dedicated_bytes) {
+            ("", 0) => "idle".to_string(),
+            ("", bytes) => format!("{} GB dedicated", gb(bytes)),
+            (engine, bytes) => format!("{engine} · {} GB dedicated", gb(bytes)),
+        };
         self.strips.set_vec(vec![
             strip(
                 "CPU",
@@ -197,12 +217,36 @@ impl State {
                 mem_pen,
             ),
             strip(
-                "I/O",
-                value,
-                &unit,
-                "all processes · reads and writes".into(),
-                io_path,
-                io_pen,
+                "DISK",
+                format!("{:.0}", self.disk.last()),
+                "% active",
+                format!(
+                    "read {} · write {}",
+                    format::rate(d.disk_read_per_sec),
+                    format::rate(d.disk_write_per_sec)
+                ),
+                disk_path,
+                disk_pen,
+            ),
+            strip(
+                "NETWORK",
+                net_value,
+                &net_unit,
+                format!(
+                    "↓ {} · ↑ {}",
+                    format::bits(d.network_received_per_sec),
+                    format::bits(d.network_sent_per_sec)
+                ),
+                net_path,
+                net_pen,
+            ),
+            strip(
+                "GPU",
+                format!("{:.0}", self.gpu.last()),
+                "%",
+                gpu_detail,
+                gpu_path,
+                gpu_pen,
             ),
         ]);
 
@@ -218,9 +262,10 @@ impl State {
         ui.set_cpu_total(format!("{:.0}%", self.cpu.last()).into());
         ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
         ui.set_io_total(format::rate(self.io.last()).into());
+        ui.set_gpu_total(format!("{:.0}%", self.gpu.last()).into());
         let left = match &self.message {
             Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
-            _ => "I/O counts all reads and writes, including network and devices.".to_string(),
+            _ => "I/O: each app's reads and writes to files, network and devices. Exact disk and network per app need administrator rights.".to_string(),
         };
         ui.set_status_left(left.into());
         ui.set_status_right(
@@ -543,11 +588,13 @@ fn strip(
         detail: detail.into(),
         trace: trace.into(),
         pen,
-        // Picks the strip's colour: CPU blue, memory violet, I/O green.
+        // Picks the strip's colour: CPU blue, memory violet, disk green, network orange, GPU teal.
         metric: match label {
             "CPU" => 0,
             "MEMORY" => 1,
-            _ => 2,
+            "DISK" => 2,
+            "NETWORK" => 3,
+            _ => 4,
         },
     }
 }
@@ -598,6 +645,8 @@ fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
         cpu_heat: r.cpu_heat,
         mem_heat: r.mem_heat,
         io_heat: r.io_heat,
+        gpu: r.gpu.into(),
+        gpu_heat: r.gpu_heat,
         header: r.header,
         has_path: r.has_path,
         memory: r.memory.into(),
@@ -618,6 +667,7 @@ fn column_of(by: SortBy) -> Column {
         SortBy::Cpu => Column::Cpu,
         SortBy::Memory => Column::Memory,
         SortBy::Io => Column::Io,
+        SortBy::Gpu => Column::Gpu,
     }
 }
 
@@ -628,6 +678,7 @@ fn sort_of(column: Column) -> SortBy {
         Column::Cpu => SortBy::Cpu,
         Column::Memory => SortBy::Memory,
         Column::Io => SortBy::Io,
+        Column::Gpu => SortBy::Gpu,
     }
 }
 

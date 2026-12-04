@@ -8,7 +8,7 @@ export component Strip inherits Rectangle {
     in property <string> value;
     in property <string> unit;
     in property <string> detail;
-    // 0 = CPU, 1 = memory, 2 = I/O: picks the colour.
+    // 0 = CPU, 1 = memory, 2 = disk, 3 = network, 4 = GPU: picks the colour.
     in property <int> metric;
     // SVG path commands in a 200 x 100 view box; y grows downwards.
     in property <string> trace;
