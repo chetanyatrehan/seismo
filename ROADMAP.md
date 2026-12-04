@@ -1,0 +1,19 @@
+# Roadmap
+
+Seismo is built in seven milestones. The first public release is 1.0.0, at the end of M6.
+
+| Milestone | What it delivers | Status |
+| --- | --- | --- |
+| M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | In progress |
+| M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Planned |
+| M2 | Rewind: the history store with retention, the timeline, and automatic events | Planned |
+| M3 | Startup timeline from the event log, and startup entry management | Planned |
+| M4 | "Why is my PC slow?" rules and alerts | Planned |
+| M5 | Developer tools (listening ports, services) and the command palette | Planned |
+| M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | Planned |
+
+## Not planned
+
+- Network features of any kind, including telemetry, update checks and cloud sync.
+- A kernel driver. Seismo uses documented Windows APIs only.
+- AI features. Answers come from fixed rules that can be read and tested.
