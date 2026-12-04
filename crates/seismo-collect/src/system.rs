@@ -9,6 +9,9 @@ use windows::Win32::System::SystemInformation::{
 use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes};
 use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::core::w;
+
 use crate::bytes::utf16z;
 
 /// Milliseconds since this process was created, for start-up measurements.
@@ -46,6 +49,27 @@ pub fn local_datetime(filetime_value: u64) -> Option<String> {
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
         local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond
     ))
+}
+
+/// Whether Windows apps should use the dark theme, from the user's Personalization setting.
+/// `None` if the setting cannot be read.
+pub fn apps_use_dark_theme() -> Option<bool> {
+    let mut value = 0u32;
+    let mut size = 4u32;
+    // SAFETY: reads one DWORD into `value`; `size` holds its size in bytes, and both are live
+    // locals. The key and value names are static wide strings.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&mut value as *mut u32).cast()),
+            Some(&mut size),
+        )
+    };
+    status.is_ok().then_some(value == 0)
 }
 
 /// The local wall-clock time as `HH:MM:SS`, for labels such as "every 1 s · 14:32:07".
