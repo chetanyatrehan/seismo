@@ -1,0 +1,137 @@
+import { Theme } from "theme.slint";
+
+// A push button that works with the mouse, the keyboard (Tab to reach it, Enter or Space to
+// press it) and screen readers. `danger` is for actions that end something.
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    forward-focus: focus;
+    height: 30px;
+    min-width: 84px;
+    border-radius: 4px;
+    border-width: root.danger ? 0px : 1px;
+    border-color: Theme.rule-strong;
+    background: root.danger
+        ? (touch.pressed ? #8f1023 : Theme.red)
+        : (touch.pressed ? Theme.rule-fine : touch.has-hover ? Theme.hover : Theme.sheet);
+    opacity: root.enabled ? 1 : 0.45;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.text;
+            color: root.danger ? Theme.sheet : Theme.ink;
+            font-weight: root.danger ? 600 : 400;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    // A clear focus ring for keyboard users.
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 6px;
+        border-width: 2px;
+        border-color: Theme.ink;
+        visible: focus.has-focus;
+    }
+}
+
+// The confirmation shown before anything is ended. The safe choice, Cancel, has the focus
+// when it opens, so pressing Enter by reflex does not end anything.
+export component ConfirmDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> details;
+    in property <string> caution;
+    in property <string> confirm-text;
+    in property <bool> can-confirm;
+    callback confirm;
+    callback cancel;
+    public function focus-cancel() { cancel-button.focus(); }
+
+    background: #24231f40;
+    // Clicks outside the card do nothing; they must not reach the table behind it.
+    TouchArea { }
+
+    Rectangle {
+        width: min(520px, parent.width - 40px);
+        height: card.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.sheet;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        border-radius: 6px;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #24231f30;
+
+        card := VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            Text {
+                text: root.title;
+                font-family: Theme.display;
+                font-size: 17px;
+                font-weight: 600;
+                color: Theme.ink;
+                wrap: word-wrap;
+                accessible-role: text;
+            }
+            Text { text: root.body; color: Theme.ink-2; wrap: word-wrap; }
+            Text {
+                visible: root.details != "";
+                text: root.details;
+                font-family: Theme.mono;
+                font-size: 12px;
+                color: Theme.ink-2;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                visible: root.caution != "";
+                spacing: 10px;
+                Rectangle { width: 2px; background: Theme.red; }
+                Text { text: root.caution; color: Theme.ink; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                padding-top: 8px;
+                cancel-button := Btn {
+                    text: root.can-confirm ? "Cancel" : "OK";
+                    clicked => { root.cancel(); }
+                }
+                if root.can-confirm: Btn {
+                    text: root.confirm-text;
+                    danger: true;
+                    clicked => { root.confirm(); }
+                }
+            }
+        }
+    }
+}
