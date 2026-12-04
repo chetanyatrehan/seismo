@@ -7,4 +7,5 @@
 
 pub mod group;
 pub mod process;
+pub mod protect;
 pub mod rate;
