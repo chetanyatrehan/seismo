@@ -15,6 +15,7 @@ mod handle;
 pub mod actions;
 pub mod desktop;
 pub mod details;
+pub mod icons;
 pub mod priority;
 pub mod processes;
 pub mod services;
