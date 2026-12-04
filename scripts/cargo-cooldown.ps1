@@ -3,9 +3,13 @@
 # scripts/check-dependency-age.ps1 reported.
 #
 # Usage:   pwsh scripts/cargo-cooldown.ps1 name@version [name@version ...]
+#          pwsh scripts/cargo-cooldown.ps1 -ManifestDir prototypes name@version ...
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Specs,
-    [int]$Days = 14
+    [int]$Days = 14,
+    # The folder whose Cargo.lock to change. Defaults to the repository root.
+    [string]$ManifestDir
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -28,7 +32,9 @@ function Test-Compatible([string]$Candidate, [string]$Current) {
     return ($b[0] -ne '0' -or $a[1] -eq $b[1])
 }
 
-Push-Location (Split-Path $PSScriptRoot -Parent)
+$root = Split-Path $PSScriptRoot -Parent
+if (-not $ManifestDir) { $ManifestDir = $root } elseif (-not [IO.Path]::IsPathRooted($ManifestDir)) { $ManifestDir = Join-Path $root $ManifestDir }
+Push-Location $ManifestDir
 try {
     foreach ($spec in $Specs) {
         $name, $current = $spec -split '@', 2
