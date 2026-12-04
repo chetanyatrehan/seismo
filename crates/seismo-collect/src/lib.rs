@@ -1,5 +1,13 @@
 //! Reads live system and process metrics from Windows.
 //!
-//! This is the only crate that calls Win32 APIs directly. Each `unsafe` call is wrapped
-//! in a small function with a `// SAFETY:` comment, and the rest of Seismo uses the safe
-//! functions this crate exports.
+//! This is the only crate that calls Win32 APIs directly. Each `unsafe` block holds one
+//! Windows call with a `// SAFETY:` comment, buffers that Windows fills are parsed with
+//! bounds-checked safe code (see `bytes`), and handles close themselves (see `handle`).
+//! The rest of Seismo uses the safe functions this crate exports. See docs/data-sources.md
+//! for what each function reads and which data needs admin rights.
+
+#![cfg(windows)]
+
+
+mod bytes;
+mod handle;
