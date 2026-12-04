@@ -1,12 +1,13 @@
 //! Whole-machine numbers: CPU times, memory, the Windows folder.
 
 use seismo_core::process::SystemTimes;
-use windows::Win32::Foundation::FILETIME;
+use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::System::SystemInformation::{
     GetLocalTime, GetSystemTimePreciseAsFileTime, GetSystemWindowsDirectoryW, GlobalMemoryStatusEx,
     MEMORYSTATUSEX,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes};
+use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 
 use crate::bytes::utf16z;
 
@@ -27,6 +28,24 @@ pub fn ms_since_process_start() -> f64 {
     // SAFETY: takes no arguments and only reads the system clock.
     let now = unsafe { GetSystemTimePreciseAsFileTime() };
     filetime(now).saturating_sub(filetime(created)) as f64 / 10_000.0
+}
+
+/// A FILETIME (100-ns intervals since 1601, UTC) as local `YYYY-MM-DD HH:MM:SS`.
+pub fn local_datetime(filetime_value: u64) -> Option<String> {
+    let ft = FILETIME {
+        dwLowDateTime: filetime_value as u32,
+        dwHighDateTime: (filetime_value >> 32) as u32,
+    };
+    let mut utc = SYSTEMTIME::default();
+    // SAFETY: both pointers are to live locals.
+    unsafe { FileTimeToSystemTime(&ft, &mut utc) }.ok()?;
+    let mut local = SYSTEMTIME::default();
+    // SAFETY: None means the current time zone; both pointers are to live locals.
+    unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local) }.ok()?;
+    Some(format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute, local.wSecond
+    ))
 }
 
 /// The local wall-clock time as `HH:MM:SS`, for labels such as "every 1 s · 14:32:07".
@@ -121,6 +140,18 @@ mod tests {
         assert!(m.available <= m.total);
         assert!(m.commit_used <= m.commit_limit);
         assert!(m.used() > 0);
+    }
+
+    #[test]
+    fn formats_a_filetime_as_local_time() {
+        // 2026-01-01 00:00:00 UTC. The local result depends on the time zone, so only the
+        // shape and the year range are checked.
+        let text = local_datetime(134_116_992_000_000_000).unwrap();
+        assert_eq!(text.len(), 19);
+        assert!(
+            text.starts_with("2025-12-3") || text.starts_with("2026-01-01"),
+            "{text}"
+        );
     }
 
     #[test]
