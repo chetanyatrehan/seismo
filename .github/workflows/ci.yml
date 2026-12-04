@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: this workflow never writes to the repository or publishes anything.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: Format, lint, test, build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to commit SHAs because tags can be moved to malicious code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Lint (warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Release build
+        run: cargo build --release --locked
+
+      - name: Binary size
+        shell: pwsh
+        run: |
+          $exe = Get-Item target/release/seismo.exe
+          "seismo.exe: $([math]::Round($exe.Length / 1KB, 1)) KB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+
+  supply-chain:
+    name: Dependencies
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Versions that passed once are kept between runs, so only new lockfile entries are
+      # looked up on crates.io.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/dependency-age.txt
+          key: dependency-age-${{ hashFiles('Cargo.lock') }}
+          restore-keys: dependency-age-
+
+      - name: Check that every locked crate is at least 14 days old
+        shell: pwsh
+        run: ./scripts/check-dependency-age.ps1 -CacheFile .cache/dependency-age.txt
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cargo-deny-cache
+        with:
+          path: ~/.cargo/bin/cargo-deny.exe
+          key: cargo-deny-0.22.0-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}
+
+      # Built from source with its own lockfile. 0.22.0 is the newest release that is at
+      # least 14 days old; Dependabot does not update this line, so bump it by hand.
+      - name: Install cargo-deny
+        if: steps.cargo-deny-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --version 0.22.0 --locked
+
+      # The advisories check is the vulnerability audit: it reads the same RustSec
+      # database as cargo-audit, and also fails on yanked and unmaintained crates.
+      - name: Licenses, advisories, banned crates and sources
+        run: cargo deny --locked check
