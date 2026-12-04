@@ -3,11 +3,18 @@
 use seismo_core::process::SystemTimes;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::System::SystemInformation::{
-    GetSystemWindowsDirectoryW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLocalTime, GetSystemWindowsDirectoryW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
 use windows::Win32::System::Threading::GetSystemTimes;
 
 use crate::bytes::utf16z;
+
+/// The local wall-clock time as `HH:MM:SS`, for labels such as "every 1 s · 14:32:07".
+pub fn local_clock() -> String {
+    // SAFETY: takes no arguments and only reads the system clock.
+    let t = unsafe { GetLocalTime() };
+    format!("{:02}:{:02}:{:02}", t.wHour, t.wMinute, t.wSecond)
+}
 
 /// Memory for the whole machine, in bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
