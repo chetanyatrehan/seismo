@@ -11,6 +11,8 @@ Seismo needs its own native UI: no web runtime, because a browser engine alone w
 
 The same small window in three toolkits: a live list of apps (processes grouped by name, with CPU and memory) and a 60-second CPU trace on ruled paper, updated every second, in the Seismograph colours. All three use the same sampling code (`prototypes/common`), which reads every process with one `NtQuerySystemInformation` call.
 
+The `prototypes/` folder was removed after the decision. Its code is in the Git history: check out commit `669f58a` to build and measure it again.
+
 | Prototype | Toolkit | Renderer |
 | --- | --- | --- |
 | `prototypes/win32` | Plain Win32 window, drawn with Direct2D and DirectWrite (`windows` 0.62.2) | GPU through Direct2D, ClearType text |
