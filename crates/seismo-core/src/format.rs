@@ -22,6 +22,19 @@ pub fn rate(bytes_per_sec: f64) -> String {
     }
 }
 
+/// A network speed in bits per second, the unit internet plans and Task Manager use:
+/// `0 Kb/s`, `830 Kb/s`, `12.4 Mb/s`, `1.2 Gb/s`.
+pub fn bits(bytes_per_sec: f64) -> String {
+    let bits = bytes_per_sec.max(0.0) * 8.0;
+    if bits < 1_000_000.0 {
+        format!("{:.0} Kb/s", bits / 1_000.0)
+    } else if bits < 1_000_000_000.0 {
+        format!("{:.1} Mb/s", bits / 1_000_000.0)
+    } else {
+        format!("{:.1} Gb/s", bits / 1_000_000_000.0)
+    }
+}
+
 /// A CPU share with one decimal: `0.0%`, `31.4%`.
 pub fn percent(value: f64) -> String {
     format!("{:.1}%", value.clamp(0.0, 100.0))
@@ -59,6 +72,15 @@ mod tests {
         assert_eq!(rate(1000.0), "0 MB/s");
         assert_eq!(rate(0.4 * MB as f64), "0.4 MB/s");
         assert_eq!(rate(1500.0 * MB as f64), "1,500 MB/s");
+    }
+
+    #[test]
+    fn network_speeds_are_in_bits_like_task_manager() {
+        assert_eq!(bits(0.0), "0 Kb/s");
+        assert_eq!(bits(103_750.0), "830 Kb/s");
+        assert_eq!(bits(1_550_000.0), "12.4 Mb/s");
+        assert_eq!(bits(150_000_000.0), "1.2 Gb/s");
+        assert_eq!(bits(-5.0), "0 Kb/s");
     }
 
     #[test]

@@ -17,6 +17,8 @@ pub struct ProcessRates {
     pub io_read_per_sec: f64,
     pub io_write_per_sec: f64,
     pub io_other_per_sec: f64,
+    /// The busiest GPU engine this process uses, 0 to 100.
+    pub gpu_percent: f64,
 }
 
 /// Rates for every process in `current`, keyed by process. A process that is not in
@@ -44,6 +46,12 @@ pub fn process_rates(previous: &Snapshot, current: &Snapshot) -> HashMap<Process
                     / seconds,
                 io_other_per_sec: p.io_other_bytes.saturating_sub(old.io_other_bytes) as f64
                     / seconds,
+                gpu_percent: current
+                    .devices
+                    .gpu_by_pid
+                    .get(&p.pid)
+                    .copied()
+                    .unwrap_or(0.0),
             },
             None => ProcessRates::default(),
         };
@@ -132,6 +140,21 @@ mod tests {
     fn same_timestamp_gives_no_rates_instead_of_dividing_by_zero() {
         let a = snapshot(5, vec![sample(10, 1, 0, 0)]);
         assert!(process_rates(&a, &a).is_empty());
+    }
+
+    #[test]
+    fn gpu_load_comes_from_the_current_sample() {
+        let a = snapshot(0, vec![sample(10, 1, 0, 0)]);
+        let mut b = snapshot(SECOND, vec![sample(10, 1, 0, 0)]);
+        b.devices.gpu_by_pid.insert(10, 37.5);
+        assert_eq!(
+            process_rates(&a, &b)[&ProcessKey {
+                pid: 10,
+                create_time: 1
+            }]
+                .gpu_percent,
+            37.5
+        );
     }
 
     #[test]

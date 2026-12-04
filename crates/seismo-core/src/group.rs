@@ -77,6 +77,7 @@ pub struct Member {
     pub cpu_percent: f64,
     pub memory: u64,
     pub io_per_sec: f64,
+    pub gpu_percent: f64,
 }
 
 /// One row of the live view.
@@ -93,6 +94,8 @@ pub struct AppGroup {
     pub cpu_percent: f64,
     pub memory: u64,
     pub io_per_sec: f64,
+    /// Sum of the members' GPU load, at most 100.
+    pub gpu_percent: f64,
     pub section: Section,
 }
 
@@ -119,6 +122,7 @@ pub fn group_processes(
             cpu_percent: r.cpu_percent,
             memory: p.private_working_set,
             io_per_sec: r.io_read_per_sec + r.io_write_per_sec + r.io_other_per_sec,
+            gpu_percent: r.gpu_percent,
         };
         let lower = p.name.to_lowercase();
         let (id, title, subtitle) = if lower == "svchost.exe" {
@@ -141,6 +145,7 @@ pub fn group_processes(
                 cpu_percent: 0.0,
                 memory: 0,
                 io_per_sec: 0.0,
+                gpu_percent: 0.0,
                 section: Section::Background,
             });
             groups.len() - 1
@@ -149,6 +154,7 @@ pub fn group_processes(
         g.cpu_percent += member.cpu_percent;
         g.memory += member.memory;
         g.io_per_sec += member.io_per_sec;
+        g.gpu_percent = (g.gpu_percent + member.gpu_percent).min(100.0);
         g.members.push(member);
     }
 
@@ -236,6 +242,7 @@ pub enum SortBy {
     Cpu,
     Memory,
     Io,
+    Gpu,
 }
 
 /// Sorts rows by a column. Ties are broken by title, so the order is stable from one second
@@ -248,6 +255,7 @@ pub fn sort_groups(groups: &mut [AppGroup], by: SortBy, descending: bool) {
             SortBy::Cpu => a.cpu_percent.total_cmp(&b.cpu_percent),
             SortBy::Memory => a.memory.cmp(&b.memory),
             SortBy::Io => a.io_per_sec.total_cmp(&b.io_per_sec),
+            SortBy::Gpu => a.gpu_percent.total_cmp(&b.gpu_percent),
         };
         let primary = if descending {
             primary.reverse()
