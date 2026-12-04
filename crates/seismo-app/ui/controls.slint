@@ -15,7 +15,7 @@ export component Btn inherits Rectangle {
     border-width: root.danger ? 0px : 1px;
     border-color: Theme.rule-strong;
     background: root.danger
-        ? (touch.pressed ? #8f1023 : Theme.red)
+        ? (touch.pressed ? Theme.red-pressed : Theme.red)
         : (touch.pressed ? Theme.rule-fine : touch.has-hover ? Theme.hover : Theme.sheet);
     opacity: root.enabled ? 1 : 0.45;
 
@@ -29,15 +29,11 @@ export component Btn inherits Rectangle {
         padding-right: 14px;
         Text {
             text: root.text;
-            color: root.danger ? Theme.sheet : Theme.ink;
+            color: root.danger ? Theme.on-red : Theme.ink;
             font-weight: root.danger ? 600 : 400;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
     }
     focus := FocusScope {
         enabled: root.enabled;
@@ -47,6 +43,14 @@ export component Btn inherits Rectangle {
                 return accept;
             }
             reject
+        }
+    }
+    // On top of the focus scope, so a single click always reaches it.
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            focus.focus();
+            root.clicked();
         }
     }
     // A clear focus ring for keyboard users.
@@ -75,7 +79,7 @@ export component ConfirmDialog inherits Rectangle {
     callback cancel;
     public function focus-cancel() { cancel-button.focus(); }
 
-    background: #24231f40;
+    background: Theme.scrim;
     // Clicks outside the card do nothing; they must not reach the table behind it.
     TouchArea { }
 
@@ -89,7 +93,7 @@ export component ConfirmDialog inherits Rectangle {
         border-color: Theme.rule-strong;
         border-radius: 6px;
         drop-shadow-blur: 18px;
-        drop-shadow-color: #24231f30;
+        drop-shadow-color: Theme.shadow;
 
         card := VerticalLayout {
             padding: 20px;

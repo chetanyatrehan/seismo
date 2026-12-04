@@ -67,7 +67,7 @@ component RowView inherits Rectangle {
     callback toggle;
 
     height: root.data.child ? 26px : 30px;
-    background: selected ? Theme.red-wash : touch.has-hover ? Theme.hover : transparent;
+    background: selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
     accessible-role: list-item;
     accessible-label: root.data.summary;
     accessible-item-selected: selected;

@@ -41,7 +41,7 @@ component FilterBox inherits Rectangle {
                 height: 100%;
                 vertical-alignment: center;
                 color: Theme.ink;
-                selection-background-color: Theme.red-wash;
+                selection-background-color: Theme.text-selection;
                 accessible-role: text-input;
                 accessible-label: "Filter apps by name, service or process ID";
                 edited => { root.edited(self.text); }
@@ -83,8 +83,13 @@ export component MainWindow inherits Window {
     title: "Seismo";
     preferred-width: 1120px;
     preferred-height: 680px;
+    // Fixed limits, so the window size never depends on the content. Otherwise a text that
+    // changes length (a status message, a dialog) can change the limits, and Windows then
+    // takes a maximized window out of its maximized state.
     min-width: 760px;
     min-height: 480px;
+    max-width: 100000px;
+    max-height: 100000px;
     background: Theme.paper;
     default-font-family: Theme.ui;
     default-font-size: 13px;
@@ -133,6 +138,19 @@ export component MainWindow inherits Window {
 
     // Keyboard shortcuts that work anywhere in the window.
     keys := FocusScope {
+        // Seen before the focused element: the arrow keys move the selection even while
+        // typing in the filter box, and Enter there jumps to the list.
+        capture-key-pressed(event) => {
+            if (root.dialog-visible) { return reject; }
+            if (event.text == Key.UpArrow) { root.move-selection(-1); return accept; }
+            if (event.text == Key.DownArrow) { root.move-selection(1); return accept; }
+            if (event.text == Key.Return && filter.focused) {
+                if (root.selected-id == "") { root.move-selection(1); }
+                keys.focus();
+                return accept;
+            }
+            reject
+        }
         key-pressed(event) => {
             if (event.text == "/" && !filter.focused) {
                 root.page = Page.live;
@@ -146,8 +164,6 @@ export component MainWindow inherits Window {
                 }
                 return reject;
             }
-            if (event.text == Key.UpArrow) { root.move-selection(-1); return accept; }
-            if (event.text == Key.DownArrow) { root.move-selection(1); return accept; }
             if (event.text == Key.Delete && !filter.focused) {
                 root.request-end(event.modifiers.shift);
                 return accept;
@@ -263,6 +279,8 @@ export component MainWindow inherits Window {
     }
 
     dialog := ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
         visible: root.dialog-visible;
         title: root.dialog-title;
         body: root.dialog-body;
