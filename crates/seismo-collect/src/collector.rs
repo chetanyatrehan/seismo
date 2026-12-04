@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use seismo_core::group::Labels;
 use seismo_core::process::{ProcessKey, Snapshot};
 
+use crate::devices::DeviceMonitor;
 use crate::{desktop, details, processes, services, system};
 
 /// How often the list of running services is read again. Services rarely change, and
@@ -23,6 +24,7 @@ pub struct Collector {
     services_read_at: Option<Instant>,
     /// Processes whose exe path was already looked up, found or not.
     path_tried: HashSet<ProcessKey>,
+    devices: DeviceMonitor,
 }
 
 impl Default for Collector {
@@ -45,6 +47,7 @@ impl Collector {
             described: HashSet::new(),
             services_read_at: None,
             path_tried: HashSet::new(),
+            devices: DeviceMonitor::start(Duration::from_secs(1)),
         }
     }
 
@@ -57,6 +60,7 @@ impl Collector {
             processes,
             system,
             logical_cpus: self.logical_cpus,
+            devices: self.devices.latest(),
         })
     }
 
