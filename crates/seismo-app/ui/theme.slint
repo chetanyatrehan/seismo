@@ -1,0 +1,37 @@
+// The Seismograph palette: paper-grey background, graphite ink, one crimson accent for
+// events and the live pen. Text colours have a contrast of 4.5:1 or more on paper and sheet.
+export global Theme {
+    out property <color> paper: #e9e6df;
+    out property <color> sheet: #f1efe9;
+    out property <color> ink: #24231f;
+    out property <color> ink-2: #57544c;
+    out property <color> ink-3: #68645c;
+    out property <color> rule-fine: #dedad2;
+    out property <color> rule: #d0cbc1;
+    out property <color> rule-strong: #b3ac9f;
+    out property <color> red: #b0172d;
+    out property <color> red-wash: #b0172d12;
+    out property <color> hover: #3a34280d;
+
+    // Fonts installed with every copy of Windows, so the app ships no font files.
+    out property <string> ui: "Segoe UI Variable Text";
+    out property <string> display: "Segoe UI Variable Display";
+    out property <string> mono: "Consolas";
+}
+
+// A small-caps style label, like "CPU" or "NAME".
+export component Label inherits Text {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    color: Theme.ink-2;
+    vertical-alignment: center;
+}
+
+// Numbers and times: monospaced so columns line up.
+export component Num inherits Text {
+    font-family: Theme.mono;
+    font-size: 12.5px;
+    color: Theme.ink;
+    vertical-alignment: center;
+}
