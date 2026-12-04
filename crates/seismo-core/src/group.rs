@@ -6,8 +6,11 @@
 //! - `svchost.exe` is the exception. Each one hosts different Windows services, so each is
 //!   its own row, named after the services it runs: "Service Host: Windows Update".
 //! - The System Idle Process (PID 0) is left out: its "CPU use" is the idle time.
+//!
+//! Each row also gets a section, like Task Manager: apps with a window on the desktop,
+//! background processes, and processes that are part of Windows.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::process::{Pid, ProcessKey, ProcessSample};
 use crate::rate::ProcessRates;
@@ -29,6 +32,35 @@ pub struct Labels {
     /// Friendly app names by lowercase image name, from the exe's version information,
     /// for example `chrome.exe` -> `Google Chrome`.
     pub descriptions: HashMap<String, String>,
+    /// Processes that own a visible window on the desktop.
+    pub windowed: HashSet<Pid>,
+    /// Exe paths of the processes that could be opened.
+    pub paths: HashMap<ProcessKey, String>,
+    /// The Windows folder, for example `C:\Windows`.
+    pub windows_dir: String,
+}
+
+/// The three parts of the table, in the order they are shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Section {
+    /// At least one process has a window on the desktop.
+    Apps,
+    /// Everything else that is not part of Windows.
+    Background,
+    /// Every process runs from the Windows folder or is a Windows system process.
+    Windows,
+}
+
+impl Section {
+    pub const ALL: [Section; 3] = [Section::Apps, Section::Background, Section::Windows];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Section::Apps => "Apps",
+            Section::Background => "Background processes",
+            Section::Windows => "Windows processes",
+        }
+    }
 }
 
 /// One process inside a group, with its rates.
@@ -36,6 +68,12 @@ pub struct Labels {
 pub struct Member {
     pub key: ProcessKey,
     pub name: String,
+    pub parent_pid: Pid,
+    pub session_id: u32,
+    pub threads: u32,
+    pub handles: u32,
+    /// Exe path, if the process could be opened.
+    pub path: Option<String>,
     pub cpu_percent: f64,
     pub memory: u64,
     pub io_per_sec: f64,
@@ -55,6 +93,7 @@ pub struct AppGroup {
     pub cpu_percent: f64,
     pub memory: u64,
     pub io_per_sec: f64,
+    pub section: Section,
 }
 
 /// Builds the rows. Members are sorted by CPU, busiest first; rows are not sorted (see
@@ -72,6 +111,11 @@ pub fn group_processes(
         let member = Member {
             key: p.key(),
             name: p.name.clone(),
+            parent_pid: p.parent_pid,
+            session_id: p.session_id,
+            threads: p.threads,
+            handles: p.handles,
+            path: labels.paths.get(&p.key()).cloned(),
             cpu_percent: r.cpu_percent,
             memory: p.private_working_set,
             io_per_sec: r.io_read_per_sec + r.io_write_per_sec + r.io_other_per_sec,
@@ -97,6 +141,7 @@ pub fn group_processes(
                 cpu_percent: 0.0,
                 memory: 0,
                 io_per_sec: 0.0,
+                section: Section::Background,
             });
             groups.len() - 1
         });
@@ -108,6 +153,7 @@ pub fn group_processes(
     }
 
     for g in &mut groups {
+        g.section = section_of(g, labels);
         g.members.sort_by(|a, b| {
             b.cpu_percent
                 .total_cmp(&a.cpu_percent)
@@ -115,6 +161,31 @@ pub fn group_processes(
         });
     }
     groups
+}
+
+/// Processes that are part of Windows itself and have no exe file.
+const PSEUDO_PROCESSES: [&str; 4] = ["system", "registry", "memory compression", "secure system"];
+
+fn section_of(g: &AppGroup, labels: &Labels) -> Section {
+    if g.members
+        .iter()
+        .any(|m| labels.windowed.contains(&m.key.pid))
+    {
+        return Section::Apps;
+    }
+    let windows_dir = format!("{}\\", labels.windows_dir.trim_end_matches('\\')).to_lowercase();
+    let part_of_windows = |m: &Member| match &m.path {
+        Some(path) => {
+            !labels.windows_dir.is_empty() && path.to_lowercase().starts_with(&windows_dir)
+        }
+        // Not openable: Windows' own system processes run in session 0.
+        None => m.session_id == 0 || PSEUDO_PROCESSES.contains(&m.name.to_lowercase().as_str()),
+    };
+    if g.members.iter().all(part_of_windows) {
+        Section::Windows
+    } else {
+        Section::Background
+    }
 }
 
 fn service_host_label(p: &ProcessSample, labels: &Labels) -> (String, String, Option<String>) {
@@ -357,5 +428,61 @@ mod tests {
         assert_eq!(count("wuauserv"), 1);
         assert_eq!(count("101"), 1, "a PID finds its row");
         assert_eq!(count("nothing like this"), 0);
+    }
+
+    #[test]
+    fn rows_are_sorted_into_apps_background_and_windows() {
+        let (mut ps, rates, mut labels) = sample_system();
+        ps.push(ProcessSample {
+            pid: 400,
+            name: "updater.exe".into(),
+            create_time: 500,
+            session_id: 0,
+            ..Default::default()
+        });
+        labels.windows_dir = r"C:\Windows".into();
+        labels.windowed.insert(101);
+        for p in &ps {
+            let path = match p.name.as_str() {
+                "svchost.exe" => Some(r"C:\Windows\System32\svchost.exe"),
+                "Code.exe" => Some(r"C:\Program Files\Microsoft VS Code\Code.exe"),
+                "updater.exe" => Some(r"C:\Program Files\Vendor\updater.exe"),
+                _ => None,
+            };
+            if let Some(path) = path {
+                labels.paths.insert(p.key(), path.into());
+            }
+        }
+        let groups = group_processes(&ps, &rates, &labels);
+        let section = |title: &str| {
+            groups
+                .iter()
+                .find(|g| g.title.starts_with(title))
+                .unwrap()
+                .section
+        };
+        assert_eq!(
+            section("Google Chrome"),
+            Section::Apps,
+            "one chrome process has a window"
+        );
+        assert_eq!(
+            section("Code.exe"),
+            Section::Background,
+            "no window, not in the Windows folder"
+        );
+        assert_eq!(
+            section("updater.exe"),
+            Section::Background,
+            "session 0, but its path is outside Windows"
+        );
+        assert_eq!(section("Service Host: Windows Update"), Section::Windows);
+        assert_eq!(
+            section("System"),
+            Section::Windows,
+            "no path and a system name"
+        );
+        let chrome = groups.iter().find(|g| g.title == "Google Chrome").unwrap();
+        assert!(chrome.members.iter().all(|m| m.path.is_none()));
     }
 }
