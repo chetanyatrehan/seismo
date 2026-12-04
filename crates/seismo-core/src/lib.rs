@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod format;
 pub mod group;
 pub mod process;
 pub mod protect;
