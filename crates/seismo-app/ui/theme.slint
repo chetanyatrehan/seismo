@@ -1,17 +1,42 @@
-// The Seismograph palette: paper-grey background, graphite ink, one crimson accent for
-// events and the live pen. Text colours have a contrast of 4.5:1 or more on paper and sheet.
+import { Palette } from "std-widgets.slint";
+
+// The "instrument" palette: neutral greys like a measuring device, graphite ink, and one
+// crimson accent for events, the live pen, the selection mark and load. Light and dark follow
+// the Windows app theme. Text colours have a contrast of 4.5:1 or more on their backgrounds.
 export global Theme {
-    out property <color> paper: #e9e6df;
-    out property <color> sheet: #f1efe9;
-    out property <color> ink: #24231f;
-    out property <color> ink-2: #57544c;
-    out property <color> ink-3: #68645c;
-    out property <color> rule-fine: #dedad2;
-    out property <color> rule: #d0cbc1;
-    out property <color> rule-strong: #b3ac9f;
-    out property <color> red: #b0172d;
-    out property <color> red-wash: #b0172d12;
-    out property <color> hover: #3a34280d;
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // Window background and raised panels.
+    out property <color> paper: dark ? #1c1f22 : #eceeef;
+    out property <color> sheet: dark ? #24282c : #f7f8f8;
+    // Text: primary, secondary, tertiary.
+    out property <color> ink: dark ? #e7eaec : #1b1e21;
+    out property <color> ink-2: dark ? #a9b1b8 : #4e555b;
+    out property <color> ink-3: dark ? #8f989f : #5f676e;
+    // Ruled lines: fine grid, normal, and borders.
+    out property <color> rule-fine: dark ? #2c3135 : #e4e7e9;
+    out property <color> rule: dark ? #363c41 : #d4d9dc;
+    out property <color> rule-strong: dark ? #4c545a : #b3bbc0;
+    // The red ink, and text drawn on it.
+    out property <color> red: dark ? #ff6b7c : #b81d34;
+    out property <color> red-pressed: dark ? #e85566 : #941428;
+    out property <color> on-red: dark ? #1c1f22 : #f7f8f8;
+    // Interaction.
+    out property <color> hover: dark ? #ffffff0c : #1b1e210b;
+    out property <color> selection: dark ? #363c42 : #dde2e6;
+    out property <color> text-selection: dark ? #ff6b7c55 : #b81d3433;
+    out property <color> scrim: dark ? #00000080 : #1b1e2140;
+    out property <color> shadow: dark ? #00000080 : #1b1e2130;
+
+    // Load shading for numbers, like a heat map: 0 to 1 becomes a light to strong tint.
+    public pure function heat(load: float) -> color {
+        if (load <= 0.005) {
+            return transparent;
+        }
+        return dark
+            ? #ff6b7c.with-alpha(0.06 + clamp(load, 0, 1) * 0.34)
+            : #b81d34.with-alpha(0.04 + clamp(load, 0, 1) * 0.26);
+    }
 
     // Fonts installed with every copy of Windows, so the app ships no font files.
     out property <string> ui: "Segoe UI Variable Text";

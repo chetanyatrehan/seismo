@@ -11,7 +11,7 @@ component NavItem inherits Rectangle {
 
     height: 34px;
     border-radius: 4px;
-    background: active ? Theme.hover : touch.has-hover ? #3a342808 : transparent;
+    background: active ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { root.clicked(); }
