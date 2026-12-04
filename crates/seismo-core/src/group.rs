@@ -163,8 +163,23 @@ pub fn group_processes(
     groups
 }
 
-/// Processes that are part of Windows itself and have no exe file.
-const PSEUDO_PROCESSES: [&str; 4] = ["system", "registry", "memory compression", "secure system"];
+/// Parts of Windows that cannot be opened by a normal user: processes with no exe file, and
+/// system processes that run in the user's session under a system account. Only used when
+/// the path cannot be read; a readable path outside the Windows folder always wins.
+const SYSTEM_WITHOUT_PATH: [&str; 12] = [
+    "system",
+    "registry",
+    "memory compression",
+    "secure system",
+    "csrss.exe",
+    "winlogon.exe",
+    "dwm.exe",
+    "fontdrvhost.exe",
+    "wininit.exe",
+    "services.exe",
+    "lsass.exe",
+    "lsaiso.exe",
+];
 
 fn section_of(g: &AppGroup, labels: &Labels) -> Section {
     if g.members
@@ -178,8 +193,9 @@ fn section_of(g: &AppGroup, labels: &Labels) -> Section {
         Some(path) => {
             !labels.windows_dir.is_empty() && path.to_lowercase().starts_with(&windows_dir)
         }
-        // Not openable: Windows' own system processes run in session 0.
-        None => m.session_id == 0 || PSEUDO_PROCESSES.contains(&m.name.to_lowercase().as_str()),
+        // Not openable: Windows services run in session 0, and a few system processes run in
+        // the user's session under a system account.
+        None => m.session_id == 0 || SYSTEM_WITHOUT_PATH.contains(&m.name.to_lowercase().as_str()),
     };
     if g.members.iter().all(part_of_windows) {
         Section::Windows
