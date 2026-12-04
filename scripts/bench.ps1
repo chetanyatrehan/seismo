@@ -1,17 +1,17 @@
 # Measures Seismo builds against the performance budget: time to first frame, memory,
-# CPU while idle, and file size. The app (or an M0 prototype) writes its time to first
-# frame to the file named by SEISMO_BENCH_OUT.
+# CPU while idle, and file size.
 #
 # Usage:   pwsh scripts/bench.ps1 -Exe path\to\a.exe [path\to\b.exe ...] [-Runs 10] [-IdleSeconds 30]
 #          [-Markdown results.md]
 #
-# Notes on what is measured:
-# - "First run" and "Median" are from process creation to the end of the first frame, as the
-#   app itself reports it. Some renderers cannot report the end of a frame; such a build reports
-#   when its event loop starts, which is earlier. "Shown" is measured from outside, the same way
-#   for every build: process creation until Windows lists a visible main window. "Painted" is
-#   also measured from outside: until the screen shows the paper-grey background inside the
-#   window. This is the number the 200 ms budget is judged on.
+# Notes on what is measured, all from process creation:
+# - "Shown": Windows lists a visible main window.
+# - "Drew": the app's own content shows the paper-grey background, read with PrintWindow.
+#   This is the number the 200 ms budget is judged on.
+# - "On screen": the screen shows it. This adds the Windows 11 window-opening animation,
+#   about 100 to 150 ms, which every app gets, even an empty window.
+# - "First run" and "Median": the end of the first frame as the app reports it through
+#   SEISMO_BENCH_OUT. The Slint software renderer cannot report it, so Seismo leaves it empty.
 # - Windows keeps recently used files in memory, so every run after the first is a warm start.
 #   A true cold start (after a reboot) is measured by hand.
 # - Idle CPU is the process's CPU time over the idle window, as a share of all logical CPUs,
@@ -38,14 +38,36 @@ public static class BenchScreen {
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
     [DllImport("gdi32.dll")] public static extern uint GetPixel(IntPtr dc, int x, int y);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+    [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
+    static bool IsPaper(uint c) {
+        int r = (int)(c & 0xff), g = (int)((c >> 8) & 0xff), b = (int)((c >> 16) & 0xff);
+        return Math.Abs(r - 0xe9) < 6 && Math.Abs(g - 0xe6) < 6 && Math.Abs(b - 0xdf) < 6;
+    }
+    // What the screen shows, including the Windows window-opening animation.
     public static bool ShowsPaper(IntPtr hwnd) {
         POINT p = new POINT { X = 8, Y = 8 };
         if (!ClientToScreen(hwnd, ref p)) return false;
         IntPtr dc = GetDC(IntPtr.Zero);
         uint c = GetPixel(dc, p.X, p.Y);
         ReleaseDC(IntPtr.Zero, dc);
-        int r = (int)(c & 0xff), g = (int)((c >> 8) & 0xff), b = (int)((c >> 16) & 0xff);
-        return Math.Abs(r - 0xe9) < 6 && Math.Abs(g - 0xe6) < 6 && Math.Abs(b - 0xdf) < 6;
+        return IsPaper(c);
+    }
+    // What the app itself has drawn, read with PrintWindow; not delayed by the animation.
+    public static bool DrewPaper(IntPtr hwnd) {
+        IntPtr screen = GetDC(IntPtr.Zero);
+        IntPtr mem = CreateCompatibleDC(screen);
+        IntPtr bmp = CreateCompatibleBitmap(screen, 16, 16);
+        IntPtr old = SelectObject(mem, bmp);
+        // PW_CLIENTONLY | PW_RENDERFULLCONTENT; the bitmap keeps only the top-left corner.
+        bool ok = PrintWindow(hwnd, mem, 3);
+        uint c = GetPixel(mem, 8, 8);
+        SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
+        return ok && IsPaper(c);
     }
 }
 '@
@@ -94,6 +116,7 @@ foreach ($path in $Exe) {
     $times = @()
     $shown = @()
     $painted = @()
+    $drew = @()
     for ($i = 1; $i -le $Runs; $i++) {
         $p = Start-Measured $item.FullName $tmp
         try {
@@ -104,13 +127,18 @@ foreach ($path in $Exe) {
                 Start-Sleep -Milliseconds 2
             }
             # Some toolkits create helper windows first, so the main window is looked up again
-            # on every check.
-            while ($sw.ElapsedMilliseconds -lt 15000) {
+            # on every check. "Drew" is when the app's own content shows the paper; "on screen"
+            # is when the screen does, after Windows' window-opening animation.
+            $drewAt = $null; $screenAt = $null
+            while ($sw.ElapsedMilliseconds -lt 15000 -and ($null -eq $drewAt -or $null -eq $screenAt)) {
                 $p.Refresh()
-                if ([BenchScreen]::ShowsPaper($p.MainWindowHandle)) { $painted += ([DateTime]::Now - $p.StartTime).TotalMilliseconds; break }
+                $h = $p.MainWindowHandle
+                if ($null -eq $drewAt -and [BenchScreen]::DrewPaper($h)) { $drewAt = ([DateTime]::Now - $p.StartTime).TotalMilliseconds }
+                if ($null -eq $screenAt -and [BenchScreen]::ShowsPaper($h)) { $screenAt = ([DateTime]::Now - $p.StartTime).TotalMilliseconds }
                 Start-Sleep -Milliseconds 2
             }
-            if ($painted.Count -lt $i) { $painted += [double]::NaN }
+            $drew += if ($null -eq $drewAt) { [double]::NaN } else { $drewAt }
+            $painted += if ($null -eq $screenAt) { [double]::NaN } else { $screenAt }
             $times += Wait-FirstFrame $tmp
         }
         finally { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $p.WaitForExit(5000) | Out-Null }
@@ -118,7 +146,8 @@ foreach ($path in $Exe) {
     }
     Write-Host ("   first frame (self-reported): first run {0:N0} ms, median {1:N0} ms, min {2:N0}, max {3:N0}" -f $times[0], (Get-Median $times), ($times | Measure-Object -Minimum).Minimum, ($times | Measure-Object -Maximum).Maximum)
     Write-Host ("   window shown (external):     first run {0:N0} ms, median {1:N0} ms" -f $shown[0], (Get-Median $shown))
-    Write-Host ("   painted (external):          first run {0:N0} ms, median {1:N0} ms" -f $painted[0], (Get-Median $painted))
+    Write-Host ("   app drew (PrintWindow):      first run {0:N0} ms, median {1:N0} ms" -f $drew[0], (Get-Median $drew))
+    Write-Host ("   on screen (external):        first run {0:N0} ms, median {1:N0} ms" -f $painted[0], (Get-Median $painted))
 
     # Steady state: one instance left open, then idle CPU and memory.
     $p = Start-Measured $item.FullName $tmp
@@ -140,7 +169,8 @@ foreach ($path in $Exe) {
             'First run (ms)'  = [math]::Round($times[0])
             'Median (ms)'     = [math]::Round((Get-Median $times))
             'Shown (ms)'      = [math]::Round((Get-Median $shown))
-            'Painted (ms)'    = [math]::Round((Get-Median $painted))
+            'Drew (ms)'       = [math]::Round((Get-Median $drew))
+            'On screen (ms)'  = [math]::Round((Get-Median $painted))
             'Private WS (MB)' = [math]::Round($privateWs, 1)
             'Working set (MB)' = [math]::Round($p.WorkingSet64 / 1MB, 1)
             'Commit (MB)'     = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
