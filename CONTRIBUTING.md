@@ -46,7 +46,7 @@ Calls to Win32 APIs need `unsafe`. Keep them in `seismo-collect`, wrap each one 
 Every new dependency needs a reason in the pull request, plus its downloads, last release date and maintainers.
 
 1. Add it with an exact version that is at least 14 days old: `name = "=1.2.3"`.
-2. Run `pwsh scripts/check-dependency-age.ps1`. The 14-day rule covers indirect dependencies too. If it reports crates that are too new, downgrade them with `pwsh scripts/cargo-cooldown.ps1 name@version ...`.
+2. Run `pwsh scripts/check-dependency-age.ps1`. The 14-day rule covers indirect dependencies too. If it reports crates that are too new, downgrade them with `pwsh scripts/cargo-cooldown.ps1 name@version ...`. When a newer version is needed sooner, for example for a security fix, the maintainer can approve it in `scripts/dependency-age-exceptions.txt` with a reason; remove the entry once the version is 14 days old.
 3. Run `cargo deny check`.
 
 Crates that use the network are not accepted.

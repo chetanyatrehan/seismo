@@ -10,7 +10,9 @@ param(
     [string]$LockFile,
     # A list of name@version entries already known to be old enough. An old version never
     # becomes new again, so CI keeps this file between runs and only checks what changed.
-    [string]$CacheFile
+    [string]$CacheFile,
+    # Versions the maintainer allowed early, with a reason for each.
+    [string]$ExceptionsFile = (Join-Path (Split-Path $PSScriptRoot -Parent) 'scripts/dependency-age-exceptions.txt')
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -107,10 +109,31 @@ if ($CacheFile) {
     Set-Content -Path $CacheFile -Value $passed -Encoding ascii
 }
 
+# Approved early versions: listed every time so they are never forgotten.
+$allowed = @{}
+if ($ExceptionsFile -and (Test-Path $ExceptionsFile)) {
+    foreach ($line in Get-Content $ExceptionsFile) {
+        $entry = ($line -split '#', 2)[0].Trim()
+        if ($entry) { $allowed[$entry] = ($line -split '#', 2)[1] }
+    }
+}
+$excepted = @($tooNew | Where-Object { $allowed.ContainsKey("$($_.Crate)@$($_.Version)") })
+$tooNew = @($tooNew | Where-Object { -not $allowed.ContainsKey("$($_.Crate)@$($_.Version)") })
+if ($excepted.Count) {
+    "`nAllowed by scripts/dependency-age-exceptions.txt:"
+    $excepted | ForEach-Object { "  $($_.Crate)@$($_.Version) ($($_.AgeInDays) days):$($allowed["$($_.Crate)@$($_.Version)"])" }
+}
+$locked = @{}
+foreach ($crate in $crates) { $locked["$($crate.Name)@$($crate.Version)"] = $true }
+foreach ($entry in $allowed.Keys) {
+    if (-not $locked.ContainsKey($entry)) { "  Reminder: $entry is no longer in Cargo.lock; remove it from the exceptions file." }
+    elseif (-not ($excepted | Where-Object { "$($_.Crate)@$($_.Version)" -eq $entry })) { "  Reminder: $entry is now old enough; remove it from the exceptions file." }
+}
+
 if ($tooNew.Count) {
     "`nThese locked crates are younger than $Days days:"
     $tooNew | Format-Table -AutoSize | Out-String -Width 200
     'Downgrade them with: scripts/cargo-cooldown.ps1 name@version [name@version ...]'
     exit 1
 }
-"All $($crates.Count) crates are at least $Days days old."
+"All $($crates.Count) crates are at least $Days days old, or allowed by an approved exception."

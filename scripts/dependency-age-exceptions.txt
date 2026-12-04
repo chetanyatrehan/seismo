@@ -1,0 +1,6 @@
+# Crate versions allowed before they are 14 days old, one per line: name@version, then the
+# reason after a #. Each entry was approved by the maintainer. Remove an entry once the
+# version is 14 days old; the age check prints a reminder.
+pin-project-lite@0.2.19  # every earlier version is yanked; this release fixes soundness bugs (approved 2026-12-04)
+url@2.5.9                # fixes RUSTSEC-2026-0592, a stack overflow in Url::origin (approved 2026-12-04)
+form_urlencoded@1.2.3    # released with url 2.5.9, which needs it (approved 2026-12-04)

@@ -20,7 +20,7 @@ You should get a reply within 7 days.
 ## How this project limits supply-chain risk
 
 - Dependencies are pinned to exact versions, and `Cargo.lock` is committed. CI builds with `--locked`, so the lockfile cannot change during a build.
-- Every crate in the lockfile, direct or indirect, was published at least 14 days before it was added. CI checks this on every push (`scripts/check-dependency-age.ps1`).
+- Every crate in the lockfile, direct or indirect, was published at least 14 days before it was added. CI checks this on every push (`scripts/check-dependency-age.ps1`). The only exceptions are listed, with the reason for each, in `scripts/dependency-age-exceptions.txt`, for example a security fix that is not 14 days old yet.
 - cargo-deny checks every crate against the RustSec advisory database, allows only MIT-compatible licenses, and allows crates from crates.io only, with no git dependencies.
 - `unsafe` code is kept to the collector crate. Every `unsafe` block holds a single operation and has a `// SAFETY:` comment explaining why it is sound; Clippy enforces both rules. The other crates forbid `unsafe` entirely.
 - GitHub Actions are pinned to commit SHAs and run with a read-only token.
