@@ -3,11 +3,31 @@
 use seismo_core::process::SystemTimes;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::System::SystemInformation::{
-    GetLocalTime, GetSystemWindowsDirectoryW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLocalTime, GetSystemTimePreciseAsFileTime, GetSystemWindowsDirectoryW, GlobalMemoryStatusEx,
+    MEMORYSTATUSEX,
 };
-use windows::Win32::System::Threading::GetSystemTimes;
+use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes};
 
 use crate::bytes::utf16z;
+
+/// Milliseconds since this process was created, for start-up measurements.
+pub fn ms_since_process_start() -> f64 {
+    let (mut created, mut exited, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing.
+    let me = unsafe { GetCurrentProcess() };
+    // SAFETY: the four pointers are to live local FILETIME values.
+    if unsafe { GetProcessTimes(me, &mut created, &mut exited, &mut kernel, &mut user) }.is_err() {
+        return 0.0;
+    }
+    // SAFETY: takes no arguments and only reads the system clock.
+    let now = unsafe { GetSystemTimePreciseAsFileTime() };
+    filetime(now).saturating_sub(filetime(created)) as f64 / 10_000.0
+}
 
 /// The local wall-clock time as `HH:MM:SS`, for labels such as "every 1 s · 14:32:07".
 pub fn local_clock() -> String {
