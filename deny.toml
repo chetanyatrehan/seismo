@@ -1,0 +1,61 @@
+# cargo-deny configuration: run `cargo deny check` to apply every rule below.
+# Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# Seismo only ships for 64-bit Windows, so only dependencies for that target count.
+targets = ["x86_64-pc-windows-msvc"]
+all-features = true
+
+[advisories]
+# Fail on any RustSec advisory (vulnerable, unsound or unmaintained) and on yanked versions.
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Licenses that are compatible with shipping Seismo under MIT.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "BSL-1.0",
+  "CC0-1.0",
+]
+confidence-threshold = 0.93
+unused-allowed-license = "allow"
+
+[licenses.private]
+# Seismo's own crates have `publish = false`; their MIT license is set in the workspace.
+ignore = true
+
+[bans]
+# Two versions of the same crate make the binary bigger. Shown as warnings, reviewed by hand.
+multiple-versions = "warn"
+wildcards = "deny"
+# Seismo makes no network connections, so HTTP, TLS and socket crates are banned outright.
+deny = [
+  { name = "reqwest", reason = "Seismo has no network access." },
+  { name = "hyper", reason = "Seismo has no network access." },
+  { name = "ureq", reason = "Seismo has no network access." },
+  { name = "curl", reason = "Seismo has no network access." },
+  { name = "isahc", reason = "Seismo has no network access." },
+  { name = "attohttpc", reason = "Seismo has no network access." },
+  { name = "minreq", reason = "Seismo has no network access." },
+  { name = "surf", reason = "Seismo has no network access." },
+  { name = "tungstenite", reason = "Seismo has no network access." },
+  { name = "quinn", reason = "Seismo has no network access." },
+  { name = "socket2", reason = "Seismo has no network access." },
+  { name = "native-tls", reason = "Seismo has no network access." },
+  { name = "openssl", reason = "Seismo has no network access." },
+  { name = "rustls", reason = "Seismo has no network access." },
+]
+
+[sources]
+# Only crates.io. No git dependencies and no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
