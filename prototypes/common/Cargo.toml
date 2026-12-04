@@ -1,0 +1,10 @@
+[package]
+name = "proto-common"
+description = "Process sampling and first-frame timing shared by the UI prototypes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+windows.workspace = true
