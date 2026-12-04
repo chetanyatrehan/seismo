@@ -28,6 +28,22 @@ allow = [
 confidence-threshold = 0.93
 unused-allowed-license = "allow"
 
+# Slint is used under the Slint Royalty-free License 2.0 (docs/decisions/0001-ui-toolkit.md).
+# Its condition: the AboutSlint widget in Seismo's About screen, or the "Made with Slint"
+# badge on the download page. The license is allowed for Slint's own crates only.
+exceptions = [
+  { crate = "slint", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "slint-build", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "slint-macros", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-backend-selector", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-backend-winit", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-common", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-compiler", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-core", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-core-macros", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+  { crate = "i-slint-renderer-software", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+]
+
 [licenses.private]
 # Seismo's own crates have `publish = false`; their MIT license is set in the workspace.
 ignore = true
@@ -36,6 +52,9 @@ ignore = true
 # Two versions of the same crate make the binary bigger. Shown as warnings, reviewed by hand.
 multiple-versions = "warn"
 wildcards = "deny"
+# Seismo's own crates depend on each other by path, with no version. That is allowed;
+# a version wildcard on a crates.io dependency is not.
+allow-wildcard-paths = true
 # Seismo makes no network connections, so HTTP, TLS and socket crates are banned outright.
 deny = [
   { name = "reqwest", reason = "Seismo has no network access." },

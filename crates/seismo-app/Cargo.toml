@@ -12,5 +12,13 @@ publish.workspace = true
 name = "seismo"
 path = "src/main.rs"
 
+[dependencies]
+seismo-core.workspace = true
+seismo-collect.workspace = true
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
 [lints]
 workspace = true

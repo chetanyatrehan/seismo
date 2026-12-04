@@ -17,6 +17,18 @@ seismo-core = { path = "crates/seismo-core" }
 seismo-collect = { path = "crates/seismo-collect" }
 seismo-history = { path = "crates/seismo-history" }
 seismo-diagnose = { path = "crates/seismo-diagnose" }
+# Each crate turns on only the Windows API areas it calls. No networking areas
+# (WinHTTP, WinINet, Winsock sockets) are ever enabled.
+windows = { version = "=0.62.2", default-features = false }
+# Software renderer only: no GPU driver is loaded (see docs/decisions/0001-ui-toolkit.md).
+slint = { version = "=1.19.0", default-features = false, features = [
+  "std",
+  "compat-1-2",
+  "backend-winit",
+  "renderer-software",
+  "accessibility",
+] }
+slint-build = "=1.19.0"
 
 [workspace.lints.rust]
 # Every unsafe operation needs its own `unsafe` block, even inside an `unsafe fn`.
