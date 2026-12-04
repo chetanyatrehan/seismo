@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use seismo_core::group::Labels;
-use seismo_core::process::Snapshot;
+use seismo_core::process::{ProcessKey, Snapshot};
 
-use crate::{details, processes, services, system};
+use crate::{desktop, details, processes, services, system};
 
 /// How often the list of running services is read again. Services rarely change, and
 /// reading them costs more than a process sample.
@@ -21,6 +21,8 @@ pub struct Collector {
     /// Image names already looked up for a friendly name, found or not.
     described: HashSet<String>,
     services_read_at: Option<Instant>,
+    /// Processes whose exe path was already looked up, found or not.
+    path_tried: HashSet<ProcessKey>,
 }
 
 impl Default for Collector {
@@ -36,9 +38,13 @@ impl Collector {
             started: Instant::now(),
             logical_cpus: std::thread::available_parallelism().map_or(1, |n| n.get()) as u32,
             windows_dir: system::windows_dir(),
-            labels: Labels::default(),
+            labels: Labels {
+                windows_dir: system::windows_dir(),
+                ..Labels::default()
+            },
             described: HashSet::new(),
             services_read_at: None,
+            path_tried: HashSet::new(),
         }
     }
 
@@ -68,17 +74,40 @@ impl Collector {
             self.services_read_at = Some(Instant::now());
         }
 
-        let mut first_pid: HashMap<String, u32> = HashMap::new();
+        self.labels.windowed = desktop::windowed_pids();
+
+        // Exe paths, read once per process. Processes that cannot be opened are remembered
+        // too, so they are not tried again every second.
+        let alive: HashSet<ProcessKey> = snapshot.processes.iter().map(|p| p.key()).collect();
+        self.labels.paths.retain(|k, _| alive.contains(k));
+        self.path_tried.retain(|k| alive.contains(k));
         for p in &snapshot.processes {
-            first_pid.entry(p.name.to_lowercase()).or_insert(p.pid);
-        }
-        for (name, pid) in first_pid {
-            if !name.ends_with(".exe") || !self.described.insert(name.clone()) {
+            if p.pid == 0 || !self.path_tried.insert(p.key()) {
                 continue;
             }
-            if let Some(text) =
-                details::exe_path(pid).and_then(|path| details::file_description(&path))
-            {
+            if let Some(path) = details::exe_path(p.pid) {
+                self.labels.paths.insert(p.key(), path);
+            }
+        }
+
+        // Friendly names, read once per image name from the first exe path found.
+        let mut first_path: HashMap<String, &str> = HashMap::new();
+        for p in &snapshot.processes {
+            if let Some(path) = self.labels.paths.get(&p.key()) {
+                first_path
+                    .entry(p.name.to_lowercase())
+                    .or_insert(path.as_str());
+            }
+        }
+        let mut found = Vec::new();
+        for (name, path) in first_path {
+            if name.ends_with(".exe") && !self.described.contains(&name) {
+                found.push((name, details::file_description(path)));
+            }
+        }
+        for (name, text) in found {
+            self.described.insert(name.clone());
+            if let Some(text) = text {
                 self.labels.descriptions.insert(name, text);
             }
         }

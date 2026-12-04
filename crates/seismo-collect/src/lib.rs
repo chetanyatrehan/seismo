@@ -13,9 +13,12 @@ mod collector;
 mod handle;
 
 pub mod actions;
+pub mod desktop;
 pub mod details;
+pub mod priority;
 pub mod processes;
 pub mod services;
+pub mod shell;
 pub mod system;
 
 pub use collector::Collector;
