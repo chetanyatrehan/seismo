@@ -76,6 +76,7 @@ pub struct Member {
     pub path: Option<String>,
     pub cpu_percent: f64,
     pub memory: u64,
+    /// Bytes read and written per second, by this process, to files, devices and sockets.
     pub io_per_sec: f64,
     pub gpu_percent: f64,
 }
@@ -121,7 +122,8 @@ pub fn group_processes(
             path: labels.paths.get(&p.key()).cloned(),
             cpu_percent: r.cpu_percent,
             memory: p.private_working_set,
-            io_per_sec: r.io_read_per_sec + r.io_write_per_sec + r.io_other_per_sec,
+            // Reads and writes; "other" I/O (device control calls and similar) is left out.
+            io_per_sec: r.io_read_per_sec + r.io_write_per_sec,
             gpu_percent: r.gpu_percent,
         };
         let lower = p.name.to_lowercase();
