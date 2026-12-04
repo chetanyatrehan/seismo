@@ -1,0 +1,80 @@
+import { Theme } from "theme.slint";
+
+export enum Page { live, rewind, startup, why, ports, services, alerts, settings }
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> key;
+    in property <bool> active;
+    callback clicked;
+
+    height: 34px;
+    border-radius: 4px;
+    background: active ? Theme.hover : touch.has-hover ? #3a342808 : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+
+    // The active page is marked with a short red ink line, like a pen mark.
+    Rectangle {
+        x: 0;
+        y: 9px;
+        width: 2px;
+        height: parent.height - 18px;
+        border-radius: 1px;
+        background: Theme.red;
+        visible: root.active;
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Image {
+            source: root.icon;
+            width: 18px;
+            colorize: root.active ? Theme.ink : Theme.ink-2;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Theme.ink : Theme.ink-2;
+            font-weight: root.active ? 600 : 400;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.key;
+            font-family: Theme.mono;
+            font-size: 11px;
+            color: Theme.ink-3;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Rail inherits Rectangle {
+    in-out property <Page> page;
+    in property <bool> alerts-on;
+
+    width: 196px;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 1px;
+        NavItem { icon: @image-url("icons/cpu.svg"); label: "Live"; key: "1"; active: root.page == Page.live; clicked => { root.page = Page.live; } }
+        NavItem { icon: @image-url("icons/clock.svg"); label: "Rewind"; key: "2"; active: root.page == Page.rewind; clicked => { root.page = Page.rewind; } }
+        NavItem { icon: @image-url("icons/power.svg"); label: "Startup"; key: "3"; active: root.page == Page.startup; clicked => { root.page = Page.startup; } }
+        NavItem { icon: @image-url("icons/info.svg"); label: "Why slow?"; key: "4"; active: root.page == Page.why; clicked => { root.page = Page.why; } }
+        NavItem { icon: @image-url("icons/terminal.svg"); label: "Ports"; key: "5"; active: root.page == Page.ports; clicked => { root.page = Page.ports; } }
+        NavItem { icon: @image-url("icons/server.svg"); label: "Services"; key: "6"; active: root.page == Page.services; clicked => { root.page = Page.services; } }
+        Rectangle { vertical-stretch: 1; }
+        Rectangle { height: 1px; background: Theme.rule; }
+        NavItem { icon: @image-url("icons/bell.svg"); label: "Alerts"; key: root.alerts-on ? "on" : "off"; active: root.page == Page.alerts; clicked => { root.page = Page.alerts; } }
+        NavItem { icon: @image-url("icons/settings.svg"); label: "Settings"; key: ""; active: root.page == Page.settings; clicked => { root.page = Page.settings; } }
+    }
+    // Hairline between the rail and the page.
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.rule; }
+}

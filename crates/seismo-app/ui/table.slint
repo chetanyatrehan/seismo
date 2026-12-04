@@ -1,0 +1,199 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Label, Num } from "theme.slint";
+
+// One line of the app table: either an app (group) or, when the app is expanded, one of
+// its processes.
+export struct Row {
+    id: string,
+    title: string,
+    subtitle: string,
+    procs: string,
+    cpu: string,
+    // 0 to 100, for the small bar next to the CPU number.
+    cpu-share: float,
+    memory: string,
+    io: string,
+    // Busy for a while: drawn in red ink.
+    hot: bool,
+    child: bool,
+    expandable: bool,
+    expanded: bool,
+    protected: bool,
+    // Read aloud by screen readers.
+    summary: string,
+}
+
+export enum Column { name, procs, cpu, memory, io }
+
+// Column widths, shared by the header and the rows.
+global Cols {
+    out property <length> procs: 64px;
+    out property <length> cpu: 118px;
+    out property <length> memory: 108px;
+    out property <length> io: 100px;
+}
+
+component HeaderCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> sorted;
+    in property <bool> descending;
+    in property <bool> right;
+    callback clicked;
+
+    accessible-role: button;
+    accessible-label: "Sort by " + text;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        alignment: root.right ? end : start;
+        spacing: 4px;
+        Label { text: root.text; color: root.sorted ? Theme.ink : Theme.ink-2; }
+        Image {
+            visible: root.sorted;
+            source: @image-url("icons/chevron-down.svg");
+            width: 10px;
+            colorize: Theme.ink;
+            vertical-alignment: center;
+            transform-rotation: root.descending ? 0deg : 180deg;
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component RowView inherits Rectangle {
+    in property <Row> data;
+    in property <bool> selected;
+    callback select;
+    callback toggle;
+
+    height: root.data.child ? 26px : 30px;
+    background: selected ? Theme.red-wash : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.data.summary;
+    accessible-item-selected: selected;
+    accessible-action-default => { root.select(); }
+
+    touch := TouchArea {
+        clicked => { root.select(); }
+        double-clicked => { if root.data.expandable { root.toggle(); } }
+    }
+    // Selected rows get the red pen mark on the left.
+    Rectangle { x: 0; width: 2px; background: Theme.red; visible: root.selected; }
+
+    HorizontalLayout {
+        padding-left: root.data.child ? 50px : 10px;
+        padding-right: 12px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            Rectangle {
+                width: 14px;
+                visible: !root.data.child;
+                Image {
+                    visible: root.data.expandable;
+                    source: root.data.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg");
+                    width: 14px;
+                    colorize: Theme.ink-2;
+                }
+                TouchArea { enabled: root.data.expandable; clicked => { root.toggle(); } }
+            }
+            Text {
+                text: root.data.title;
+                color: root.data.child ? Theme.ink-2 : Theme.ink;
+                vertical-alignment: center;
+                overflow: elide;
+                min-width: 40px;
+            }
+            Text {
+                text: root.data.subtitle;
+                visible: root.data.subtitle != "";
+                font-size: 12px;
+                color: Theme.ink-2;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Image {
+                visible: root.data.protected;
+                source: @image-url("icons/shield-check.svg");
+                width: 13px;
+                colorize: Theme.ink-2;
+                vertical-alignment: center;
+                accessible-role: text;
+                accessible-label: "Protected";
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Num { text: root.data.procs; width: Cols.procs; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
+        HorizontalLayout {
+            width: Cols.cpu;
+            spacing: 8px;
+            Num {
+                text: root.data.cpu;
+                horizontal-alignment: right;
+                horizontal-stretch: 1;
+                color: root.data.hot ? Theme.red : root.data.child ? Theme.ink-2 : Theme.ink;
+                font-weight: root.data.hot ? 700 : 400;
+            }
+            // A thin ink level next to the number.
+            Rectangle {
+                width: 36px;
+                height: 3px;
+                y: (parent.height - self.height) / 2;
+                background: Theme.rule;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(root.data.cpu-share * 2.5, 0, 100) / 100;
+                    background: root.data.hot ? Theme.red : Theme.ink-2;
+                }
+            }
+        }
+        Num { text: root.data.memory; width: Cols.memory; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
+        Num { text: root.data.io; width: Cols.io; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
+}
+
+export component AppTable inherits Rectangle {
+    in property <[Row]> rows;
+    in property <string> selected-id;
+    in property <Column> sort-column;
+    in property <bool> sort-descending;
+    callback sort(Column);
+    callback select(string);
+    callback toggle(string);
+
+    background: Theme.sheet;
+    border-width: 1px;
+    border-color: Theme.rule-strong;
+    border-radius: 4px;
+    clip: true;
+
+    VerticalLayout {
+        padding: 1px;
+        HorizontalLayout {
+            height: 32px;
+            padding-left: 34px;
+            padding-right: 12px;
+            spacing: 14px;
+            HeaderCell { text: "NAME"; horizontal-stretch: 1; sorted: root.sort-column == Column.name; descending: root.sort-descending; clicked => { root.sort(Column.name); } }
+            HeaderCell { text: "PROCS"; right: true; width: Cols.procs; sorted: root.sort-column == Column.procs; descending: root.sort-descending; clicked => { root.sort(Column.procs); } }
+            HeaderCell { text: "CPU"; right: true; width: Cols.cpu; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
+            HeaderCell { text: "MEMORY"; right: true; width: Cols.memory; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
+            HeaderCell { text: "I/O"; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
+        }
+        Rectangle { height: 1px; background: Theme.rule-strong; }
+        ListView {
+            vertical-stretch: 1;
+            accessible-role: list;
+            accessible-label: "Apps";
+            for row in root.rows: RowView {
+                data: row;
+                selected: row.id == root.selected-id;
+                select => { root.select(row.id); }
+                toggle => { root.toggle(row.id); }
+            }
+        }
+    }
+}

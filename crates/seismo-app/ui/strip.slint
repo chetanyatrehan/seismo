@@ -1,0 +1,67 @@
+import { Theme, Label, Num } from "theme.slint";
+
+// One seismograph strip: a label, the current value, a detail line, and the last 60
+// seconds drawn as a thin trace on ruled paper, with a red pen at the live end.
+export component Strip inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> unit;
+    in property <string> detail;
+    // SVG path commands in a 200 x 100 view box; y grows downwards.
+    in property <string> trace;
+    // Height of the live end, 0 (bottom) to 100 (top).
+    in property <float> pen;
+
+    accessible-role: text;
+    accessible-label: label + " " + value + " " + unit + ", " + detail;
+
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 9px;
+        padding-bottom: 9px;
+        spacing: 1px;
+
+        Label { text: root.label; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 5px;
+            Num { text: root.value; font-size: 22px; }
+            Num { text: root.unit; font-size: 12px; color: Theme.ink-2; vertical-alignment: bottom; }
+        }
+        Num { text: root.detail; font-size: 11px; color: Theme.ink-2; overflow: elide; }
+
+        graph := Rectangle {
+            height: 52px;
+            clip: true;
+            for i in 13: Rectangle {
+                x: parent.width * i / 12 - 0.5px;
+                width: 1px;
+                background: Math.mod(i, 3) == 0 ? Theme.rule : Theme.rule-fine;
+            }
+            for i in 5: Rectangle {
+                y: parent.height * i / 4 - 0.5px;
+                height: 1px;
+                background: Math.mod(i, 2) == 0 ? Theme.rule : Theme.rule-fine;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 200;
+                viewbox-height: 100;
+                fit: fill;
+                commands: root.trace;
+                stroke: Theme.ink;
+                stroke-width: 1.25px;
+            }
+            Rectangle {
+                x: parent.width - 4px;
+                y: (100 - clamp(root.pen, 0, 100)) / 100 * (parent.height - 4px) - 0.5px;
+                width: 5px;
+                height: 5px;
+                border-radius: 2.5px;
+                background: Theme.red;
+            }
+        }
+    }
+}
