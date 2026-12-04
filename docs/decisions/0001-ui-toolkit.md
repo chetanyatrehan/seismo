@@ -1,6 +1,6 @@
 # 0001: UI toolkit
 
-**Status:** proposed, waiting for the maintainer's decision.
+**Status:** accepted: Slint 1.19 with the software renderer, under the Slint Royalty-free License 2.0.
 **Date:** 2026-12-04
 
 ## The question
@@ -72,7 +72,7 @@ Measured with `scripts/bench.ps1` on 2026-12-04: a mid-range Windows 11 laptop, 
 
 The mockup asked for Cascadia Mono, but Cascadia Mono is not installed with Windows: it ships inside Windows Terminal. Every prototype therefore uses **Consolas**, which is on every Windows PC, for numbers, and **Segoe UI Variable** for text. The mockup already rendered with Consolas on the maintainer's PC, so it looks the same.
 
-## Recommendation
+## Recommendation (before the decision)
 
 **Win32 + Direct2D**, with native Win32 controls where Windows has them (menus, confirmation dialogs, the filter box, tooltips) and Direct2D for the tables, traces and timelines.
 
@@ -87,4 +87,14 @@ The mockup asked for Cascadia Mono, but Cascadia Mono is not installed with Wind
 
 ## Decision
 
-Waiting for the maintainer. After the decision, the `prototypes/` folder is deleted (it stays in the Git history) and M1 starts with the chosen toolkit.
+**Slint**, chosen by the maintainer on 2026-12-04.
+
+Why: Win32 + Direct2D needs much more code for every feature and much more `unsafe` code in the UI, and screen reader support would have to be built by hand. Slint matches Win32 on memory (9.0 MB) and idle CPU (0.07%), has accessibility built in, and its markup is easy to read and explain. The larger exe (8.6 MB) and dependency tree (236 crates) are accepted; the same dependency checks apply to every crate.
+
+What follows from it:
+
+- **Renderer:** the software renderer, as measured. It loads no GPU driver, which keeps memory low.
+- **License:** the Slint Royalty-free License 2.0, so Seismo's code and binaries stay MIT. Its condition is met in two places: the `AboutSlint` widget in Seismo's About screen, and the "Made with Slint" badge on the website's download page. `deny.toml` will allow `LicenseRef-Slint-Royalty-free-2.0` for the Slint crates only.
+- **Start-up:** 263 ms on screen is 63 ms over the budget. M1 measures where Slint spends the time between showing the window (68 ms) and painting it, and fixes what it can (for example font loading).
+- **`unsafe` code:** stays in `seismo-collect`, where Windows APIs are called; the UI crate has none.
+- **Fonts:** Segoe UI Variable for text and Consolas for numbers, both installed with Windows.
