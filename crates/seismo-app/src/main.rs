@@ -250,8 +250,27 @@ fn sort_of(column: Column) -> SortBy {
     }
 }
 
+/// Writes start-up milestones, in ms since the process was created, to the file named by
+/// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
+fn startup_mark(label: &str) {
+    use std::io::Write as _;
+    let Some(path) = std::env::var_os("SEISMO_STARTUP_LOG") else {
+        return;
+    };
+    let ms = seismo_collect::system::ms_since_process_start();
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(f, "{ms:8.1} ms  {label}");
+    }
+}
+
 fn main() -> Result<(), slint::PlatformError> {
+    startup_mark("main started");
     let ui = MainWindow::new()?;
+    startup_mark("window created");
     let state = Rc::new(RefCell::new(State::new()));
     {
         let s = state.borrow();
@@ -262,8 +281,11 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let mut s = state.borrow_mut();
         s.sample();
+        startup_mark("first sample taken");
         s.render(&ui);
+        startup_mark("first rows set");
     }
+    Timer::single_shot(Duration::ZERO, || startup_mark("event loop running"));
 
     // Friendly app names and service names need a process handle per app, about 30 ms in
     // total, so they are looked up after the window is on screen.
