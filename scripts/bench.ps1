@@ -46,7 +46,10 @@ public static class BenchScreen {
     [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr dc);
     static bool IsPaper(uint c) {
         int r = (int)(c & 0xff), g = (int)((c >> 8) & 0xff), b = (int)((c >> 16) & 0xff);
-        return Math.Abs(r - 0xe9) < 6 && Math.Abs(g - 0xe6) < 6 && Math.Abs(b - 0xdf) < 6;
+        // Light mode paper (#e9e6df) or dark mode paper (#1c1f22).
+        bool light = Math.Abs(r - 0xe9) < 6 && Math.Abs(g - 0xe6) < 6 && Math.Abs(b - 0xdf) < 6;
+        bool dark = Math.Abs(r - 0x1c) < 6 && Math.Abs(g - 0x1f) < 6 && Math.Abs(b - 0x22) < 6;
+        return light || dark;
     }
     // What the screen shows, including the Windows window-opening animation.
     public static bool ShowsPaper(IntPtr hwnd) {
