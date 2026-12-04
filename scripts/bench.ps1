@@ -67,7 +67,9 @@ function Start-Measured([string]$Path, [string]$OutFile) {
     finally { Remove-Item Env:SEISMO_BENCH_OUT }
 }
 
-function Wait-FirstFrame([string]$OutFile, [int]$TimeoutMs = 15000) {
+# Returns NaN when the build does not report its first frame (the Slint software renderer
+# cannot); the external "Painted" time is then the only start-up number.
+function Wait-FirstFrame([string]$OutFile, [int]$TimeoutMs = 2000) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
         if (Test-Path $OutFile) {
@@ -76,7 +78,7 @@ function Wait-FirstFrame([string]$OutFile, [int]$TimeoutMs = 15000) {
         }
         Start-Sleep -Milliseconds 20
     }
-    throw "no first-frame report within $TimeoutMs ms"
+    return [double]::NaN
 }
 
 $results = @()
