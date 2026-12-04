@@ -139,3 +139,85 @@ export component ConfirmDialog inherits Rectangle {
         }
     }
 }
+
+// An on/off switch for settings. Works with the mouse, Space or Enter, and screen readers.
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    callback toggled(bool);
+
+    forward-focus: focus;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.on ? Theme.cpu : Theme.rule-strong;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(!root.on); }
+
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.sheet;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggled(!root.on);
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        clicked => {
+            focus.focus();
+            root.toggled(!root.on);
+        }
+    }
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 15px;
+        border-width: 2px;
+        border-color: Theme.ink;
+        visible: focus.has-focus;
+    }
+}
+
+// A row of options of which one is chosen, like "System | Light | Dark".
+export component Choice inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(int);
+
+    height: 30px;
+    border-width: 1px;
+    border-color: Theme.rule-strong;
+    border-radius: 4px;
+    clip: true;
+    HorizontalLayout {
+        for option[i] in root.options: Rectangle {
+            min-width: 72px;
+            background: i == root.selected ? Theme.ink : touch.has-hover ? Theme.hover : transparent;
+            accessible-role: button;
+            accessible-label: option;
+            accessible-checked: i == root.selected;
+            accessible-action-default => { root.chosen(i); }
+            Text {
+                text: option;
+                color: i == root.selected ? Theme.paper : Theme.ink-2;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            touch := TouchArea { clicked => { root.chosen(i); } }
+        }
+    }
+}
