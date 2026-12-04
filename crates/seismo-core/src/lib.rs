@@ -5,5 +5,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod group;
 pub mod process;
 pub mod rate;
