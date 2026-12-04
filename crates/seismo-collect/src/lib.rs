@@ -17,7 +17,6 @@ pub mod desktop;
 pub mod details;
 pub mod devices;
 pub mod icons;
-pub mod network;
 pub mod pdh;
 pub mod priority;
 pub mod processes;

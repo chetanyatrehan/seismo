@@ -1,26 +1,19 @@
-//! Disk and GPU numbers from the Windows performance counters, plus the network totals.
-//! Everything here works without admin rights.
+//! GPU numbers from the Windows performance counters. Works without admin rights.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use seismo_core::process::{DeviceSample, Pid};
 
-use crate::network::{NetworkTotals, network_totals};
 use crate::pdh::{CounterId, Query};
 
 /// The counters Seismo reads every sample.
 pub struct Devices {
     query: Option<Query>,
-    disk_idle: Option<CounterId>,
-    disk_read: Option<CounterId>,
-    disk_write: Option<CounterId>,
     gpu_engine: Option<CounterId>,
     gpu_memory: Option<CounterId>,
-    /// The previous network totals and when they were read, for the rates.
-    network: Option<(NetworkTotals, Instant)>,
 }
 
 impl Default for Devices {
@@ -30,14 +23,10 @@ impl Default for Devices {
 }
 
 impl Devices {
-    /// Opens the counters. A PC without a counter (for example no GPU driver counters) just
-    /// reports zero for it.
+    /// Opens the counters. A PC without GPU driver counters just reports an idle GPU.
     pub fn new() -> Self {
         let mut query = Query::new();
         let mut add = |path: &str| query.as_mut().and_then(|q| q.add(path));
-        let disk_idle = add(r"\PhysicalDisk(_Total)\% Idle Time");
-        let disk_read = add(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec");
-        let disk_write = add(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec");
         let gpu_engine = add(r"\GPU Engine(*)\Utilization Percentage");
         let gpu_memory = add(r"\GPU Adapter Memory(*)\Dedicated Usage");
         if let Some(q) = &query {
@@ -46,45 +35,19 @@ impl Devices {
         }
         Self {
             query,
-            disk_idle,
-            disk_read,
-            disk_write,
             gpu_engine,
             gpu_memory,
-            network: None,
         }
     }
 
     pub fn sample(&mut self) -> DeviceSample {
         let mut out = DeviceSample::default();
-        if let Some(net) = network_totals() {
-            let now = Instant::now();
-            if let Some((before, at)) = self.network {
-                let seconds = now.duration_since(at).as_secs_f64();
-                if seconds > 0.0 {
-                    // A total that went down (an adapter was removed) gives 0, not a
-                    // negative rate.
-                    out.network_received_per_sec =
-                        net.received.saturating_sub(before.received) as f64 / seconds;
-                    out.network_sent_per_sec =
-                        net.sent.saturating_sub(before.sent) as f64 / seconds;
-                }
-            }
-            self.network = Some((net, now));
-        }
         let Some(q) = self.query.as_mut() else {
             return out;
         };
         if !q.collect() {
             return out;
         }
-        let mut first =
-            |id: Option<CounterId>| id.and_then(|id| q.values(id).first().map(|(_, v)| *v));
-        if let Some(idle) = first(self.disk_idle) {
-            out.disk_active_percent = (100.0 - idle).clamp(0.0, 100.0);
-        }
-        out.disk_read_per_sec = first(self.disk_read).unwrap_or(0.0).max(0.0);
-        out.disk_write_per_sec = first(self.disk_write).unwrap_or(0.0).max(0.0);
         if let Some(id) = self.gpu_engine {
             let gpu = gpu_from_engines(&q.values(id));
             out.gpu_percent = gpu.total;
@@ -235,7 +198,6 @@ mod tests {
         let mut d = Devices::new();
         std::thread::sleep(std::time::Duration::from_millis(300));
         let s = d.sample();
-        assert!((0.0..=100.0).contains(&s.disk_active_percent));
         assert!((0.0..=100.0).contains(&s.gpu_percent));
     }
 }

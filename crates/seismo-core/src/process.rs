@@ -70,14 +70,9 @@ pub struct Snapshot {
     pub devices: DeviceSample,
 }
 
-/// Disk, GPU and network numbers for the whole machine, read at the same time as the
-/// processes.
+/// GPU numbers for the whole machine, read at the same time as the processes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DeviceSample {
-    /// Share of time any disk was busy, 0 to 100, like Task Manager's "Active time".
-    pub disk_active_percent: f64,
-    pub disk_read_per_sec: f64,
-    pub disk_write_per_sec: f64,
     /// The busiest GPU engine's load, 0 to 100.
     pub gpu_percent: f64,
     /// The type of that engine, for example "3D".
@@ -86,7 +81,4 @@ pub struct DeviceSample {
     pub gpu_dedicated_bytes: u64,
     /// GPU load per process, 0 to 100; processes that use no GPU are absent.
     pub gpu_by_pid: std::collections::HashMap<Pid, f64>,
-    /// Bytes per second received and sent by the network adapters.
-    pub network_received_per_sec: f64,
-    pub network_sent_per_sec: f64,
 }
