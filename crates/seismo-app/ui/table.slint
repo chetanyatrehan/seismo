@@ -1,63 +1,117 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Label, Num } from "theme.slint";
 
-// One line of the app table: either an app (group) or, when the app is expanded, one of
-// its processes.
+// One line of the app table: a section title, an app (group) or, when the app is expanded,
+// one of its processes.
 export struct Row {
     id: string,
     title: string,
     subtitle: string,
     procs: string,
     cpu: string,
-    // 0 to 100, for the small bar next to the CPU number.
-    cpu-share: float,
+    // 0 to 1, for the heat shading behind each number.
+    cpu-heat: float,
     memory: string,
+    mem-heat: float,
     io: string,
-    // Busy for a while: drawn in red ink.
+    io-heat: float,
+    // Busy for a while: the number is drawn in red ink.
     hot: bool,
+    // A section title such as "Apps (3)".
+    header: bool,
     child: bool,
     expandable: bool,
     expanded: bool,
     protected: bool,
+    has-path: bool,
     // Read aloud by screen readers.
     summary: string,
 }
 
 export enum Column { name, procs, cpu, memory, io }
 
-// Column widths, shared by the header and the rows.
+// Column widths, shared by the header and the rows. Row heights must match `src/view.rs`.
 global Cols {
     out property <length> procs: 64px;
-    out property <length> cpu: 118px;
+    out property <length> cpu: 96px;
     out property <length> memory: 108px;
     out property <length> io: 100px;
+    out property <length> gap: 2px;
 }
 
 component HeaderCell inherits Rectangle {
     in property <string> text;
+    in property <string> total;
     in property <bool> sorted;
     in property <bool> descending;
     in property <bool> right;
     callback clicked;
 
     accessible-role: button;
-    accessible-label: "Sort by " + text;
+    accessible-label: "Sort by " + root.text + (root.total != "" ? ", total " + root.total : "");
     accessible-action-default => { root.clicked(); }
+    background: touch.has-hover ? Theme.hover : transparent;
 
-    HorizontalLayout {
-        alignment: root.right ? end : start;
-        spacing: 4px;
-        Label { text: root.text; color: root.sorted ? Theme.ink : Theme.ink-2; }
-        Image {
-            visible: root.sorted;
-            source: @image-url("icons/chevron-down.svg");
-            width: 10px;
-            colorize: Theme.ink;
-            vertical-alignment: center;
-            transform-rotation: root.descending ? 0deg : 180deg;
+    VerticalLayout {
+        padding-right: root.right ? 10px : 0px;
+        padding-top: 4px;
+        padding-bottom: 5px;
+        alignment: end;
+        Num {
+            visible: root.total != "";
+            text: root.total;
+            font-size: 15px;
+            horizontal-alignment: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        }
+        HorizontalLayout {
+            alignment: root.right ? LayoutAlignment.end : LayoutAlignment.start;
+            spacing: 4px;
+            Image {
+                visible: root.sorted;
+                source: @image-url("icons/chevron-down.svg");
+                width: 10px;
+                colorize: Theme.ink;
+                vertical-alignment: center;
+                transform-rotation: root.descending ? 0deg : 180deg;
+            }
+            Label { text: root.text; color: root.sorted ? Theme.ink : Theme.ink-2; }
         }
     }
-    TouchArea { clicked => { root.clicked(); } }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A number on its heat shading, like Task Manager's columns.
+component HeatCell inherits Rectangle {
+    in property <string> text;
+    in property <float> heat;
+    in property <bool> hot;
+    in property <bool> dim;
+    background: Theme.heat(root.heat);
+    Num {
+        x: 0;
+        width: parent.width - 10px;
+        text: root.text;
+        horizontal-alignment: right;
+        color: root.hot ? Theme.red : root.dim ? Theme.ink-2 : Theme.ink;
+        font-weight: root.hot ? 700 : 400;
+    }
+}
+
+component SectionTitle inherits Rectangle {
+    in property <Row> data;
+    height: 36px;
+    accessible-role: text;
+    accessible-label: root.data.summary;
+    Text {
+        x: 12px;
+        y: parent.height - self.height - 6px;
+        text: root.data.title;
+        font-family: Theme.display;
+        font-size: 15px;
+        font-weight: 600;
+        color: Theme.ink;
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule; }
 }
 
 component RowView inherits Rectangle {
@@ -65,29 +119,68 @@ component RowView inherits Rectangle {
     in property <bool> selected;
     callback select;
     callback toggle;
+    // A command from the right-click menu, for example "end" or "copy:path".
+    callback menu(string);
 
     height: root.data.child ? 26px : 30px;
-    background: selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    background: root.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
     accessible-role: list-item;
     accessible-label: root.data.summary;
-    accessible-item-selected: selected;
+    accessible-item-selected: root.selected;
     accessible-action-default => { root.select(); }
 
-    touch := TouchArea {
-        clicked => { root.select(); }
-        double-clicked => { if root.data.expandable { root.toggle(); } }
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: "End task"; activated => { root.menu("end"); } }
+            MenuItem { title: "End process tree"; activated => { root.menu("tree"); } }
+            MenuSeparator { }
+            MenuItem { title: "Open file location"; enabled: root.data.has-path; activated => { root.menu("open"); } }
+            Menu {
+                title: "Set priority";
+                MenuItem { title: "High"; activated => { root.menu("priority:high"); } }
+                MenuItem { title: "Above normal"; activated => { root.menu("priority:above-normal"); } }
+                MenuItem { title: "Normal"; activated => { root.menu("priority:normal"); } }
+                MenuItem { title: "Below normal"; activated => { root.menu("priority:below-normal"); } }
+                MenuItem { title: "Low"; activated => { root.menu("priority:low"); } }
+            }
+            Menu {
+                title: "Copy";
+                MenuItem { title: "Name"; activated => { root.menu("copy:name"); } }
+                MenuItem { title: "Process ID"; activated => { root.menu("copy:pid"); } }
+                MenuItem { title: "File path"; enabled: root.data.has-path; activated => { root.menu("copy:path"); } }
+                MenuItem { title: "Command line"; activated => { root.menu("copy:command-line"); } }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: root.data.expanded ? "Collapse" : "Expand";
+                enabled: root.data.expandable;
+                activated => { root.menu("toggle"); }
+            }
+            MenuItem { title: "Details"; activated => { root.menu("details"); } }
+        }
+
+        touch := TouchArea {
+            clicked => { root.select(); }
+            double-clicked => { if root.data.expandable { root.toggle(); } }
+            // Select the row on a right click too, so the menu acts on what is under the mouse.
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
+                    root.select();
+                }
+            }
+        }
     }
     // Selected rows get the red pen mark on the left.
-    Rectangle { x: 0; width: 2px; background: Theme.red; visible: root.selected; }
+    Rectangle { x: 0; width: 3px; background: Theme.red; visible: root.selected; }
 
     HorizontalLayout {
         padding-left: root.data.child ? 50px : 10px;
-        padding-right: 12px;
-        spacing: 14px;
+        spacing: Cols.gap;
 
         HorizontalLayout {
             spacing: 6px;
             horizontal-stretch: 1;
+            padding-right: 12px;
             Rectangle {
                 width: 14px;
                 visible: !root.data.child;
@@ -125,32 +218,16 @@ component RowView inherits Rectangle {
             }
             Rectangle { horizontal-stretch: 1; }
         }
-        Num { text: root.data.procs; width: Cols.procs; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
-        HorizontalLayout {
-            width: Cols.cpu;
-            spacing: 8px;
-            Num {
-                text: root.data.cpu;
-                horizontal-alignment: right;
-                horizontal-stretch: 1;
-                color: root.data.hot ? Theme.red : root.data.child ? Theme.ink-2 : Theme.ink;
-                font-weight: root.data.hot ? 700 : 400;
-            }
-            // A thin ink level next to the number.
-            Rectangle {
-                width: 36px;
-                height: 3px;
-                y: (parent.height - self.height) / 2;
-                background: Theme.rule;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * clamp(root.data.cpu-share * 2.5, 0, 100) / 100;
-                    background: root.data.hot ? Theme.red : Theme.ink-2;
-                }
-            }
+        Num {
+            text: root.data.procs;
+            width: Cols.procs - 10px;
+            horizontal-alignment: right;
+            color: root.data.child ? Theme.ink-2 : Theme.ink;
         }
-        Num { text: root.data.memory; width: Cols.memory; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
-        Num { text: root.data.io; width: Cols.io; horizontal-alignment: right; color: root.data.child ? Theme.ink-2 : Theme.ink; }
+        Rectangle { width: 10px; }
+        HeatCell { width: Cols.cpu; text: root.data.cpu; heat: root.data.cpu-heat; hot: root.data.hot; dim: root.data.child; }
+        HeatCell { width: Cols.memory; text: root.data.memory; heat: root.data.mem-heat; dim: root.data.child; }
+        HeatCell { width: Cols.io; text: root.data.io; heat: root.data.io-heat; dim: root.data.child; }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
 }
@@ -160,9 +237,14 @@ export component AppTable inherits Rectangle {
     in property <string> selected-id;
     in property <Column> sort-column;
     in property <bool> sort-descending;
+    // Whole-machine totals shown above the columns, like "21%".
+    in property <string> cpu-total;
+    in property <string> mem-total;
+    in property <string> io-total;
     callback sort(Column);
     callback select(string);
     callback toggle(string);
+    callback menu(string, string);
 
     // Scrolls the list just enough to show the rows between top and bottom (list coordinates).
     public function scroll-to-rows(top: length, bottom: length) {
@@ -182,26 +264,30 @@ export component AppTable inherits Rectangle {
     VerticalLayout {
         padding: 1px;
         HorizontalLayout {
-            height: 32px;
+            height: 46px;
             padding-left: 34px;
-            padding-right: 12px;
-            spacing: 14px;
+            spacing: Cols.gap;
             HeaderCell { text: "NAME"; horizontal-stretch: 1; sorted: root.sort-column == Column.name; descending: root.sort-descending; clicked => { root.sort(Column.name); } }
             HeaderCell { text: "PROCS"; right: true; width: Cols.procs; sorted: root.sort-column == Column.procs; descending: root.sort-descending; clicked => { root.sort(Column.procs); } }
-            HeaderCell { text: "CPU"; right: true; width: Cols.cpu; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
-            HeaderCell { text: "MEMORY"; right: true; width: Cols.memory; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
-            HeaderCell { text: "I/O"; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
+            HeaderCell { text: "CPU"; total: root.cpu-total; right: true; width: Cols.cpu; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
+            HeaderCell { text: "MEMORY"; total: root.mem-total; right: true; width: Cols.memory; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
+            HeaderCell { text: "I/O"; total: root.io-total; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
         }
         Rectangle { height: 1px; background: Theme.rule-strong; }
         apps-list := ListView {
             vertical-stretch: 1;
-            accessible-role: list;
             accessible-label: "Apps";
-            for row in root.rows: RowView {
-                data: row;
-                selected: row.id == root.selected-id;
-                select => { root.select(row.id); }
-                toggle => { root.toggle(row.id); }
+            for row in root.rows: Rectangle {
+                height: row.header ? 36px : row.child ? 26px : 30px;
+                if row.header: SectionTitle { data: row; width: parent.width; }
+                if !row.header: RowView {
+                    width: parent.width;
+                    data: row;
+                    selected: row.id == root.selected-id;
+                    select => { root.select(row.id); }
+                    toggle => { root.toggle(row.id); }
+                    menu(action) => { root.menu(row.id, action); }
+                }
             }
         }
     }

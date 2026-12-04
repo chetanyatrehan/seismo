@@ -6,6 +6,12 @@ import { Btn, ConfirmDialog } from "controls.slint";
 
 export { Row, Column, Page }
 
+// One labelled value in the details pane.
+export struct Field {
+    label: string,
+    value: string,
+}
+
 export struct StripData {
     label: string,
     value: string,
@@ -113,6 +119,16 @@ export component MainWindow inherits Window {
     in property <string> dialog-confirm-text;
     in property <bool> dialog-can-confirm;
 
+    // Totals above the table's columns.
+    in property <string> cpu-total;
+    in property <string> mem-total;
+    in property <string> io-total;
+
+    // The details pane for the selected app or process.
+    in-out property <bool> details-visible;
+    in property <string> details-title;
+    in property <[Field]> details;
+
     callback filter-changed(string);
     callback sort(Column);
     callback select(string);
@@ -123,6 +139,8 @@ export component MainWindow inherits Window {
     callback cancel-end();
     // Move the selection up (-1) or down (+1).
     callback move-selection(int);
+    // A right-click menu command for a row, for example ("app:chrome.exe", "end").
+    callback menu(string, string);
 
     public function ensure-row-visible(top: length, bottom: length) {
         table.scroll-to-rows(top, bottom);
@@ -164,6 +182,10 @@ export component MainWindow inherits Window {
                 }
                 return reject;
             }
+            if (event.text == Key.Return && !filter.focused && root.selected-id != "") {
+                root.menu(root.selected-id, root.details-visible ? "hide-details" : "details");
+                return accept;
+            }
             if (event.text == Key.Delete && !filter.focused) {
                 root.request-end(event.modifiers.shift);
                 return accept;
@@ -192,9 +214,15 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 Rail { page <=> root.page; }
 
+                // The pages share this area; only the current one is shown. A plain container
+                // (not a layout), so hidden pages take no space.
+                Rectangle {
+                horizontal-stretch: 1;
                 // Live view.
                 VerticalLayout {
                     visible: root.page == Page.live;
+                    width: parent.width;
+                    height: parent.height;
                     padding-left: 20px;
                     padding-right: 20px;
                     padding-top: 12px;
@@ -251,16 +279,62 @@ export component MainWindow inherits Window {
                         sort(c) => { root.sort(c); }
                         select(id) => { root.select(id); }
                         toggle(id) => { root.toggle(id); }
+                        menu(id, action) => { root.menu(id, action); }
+                        cpu-total: root.cpu-total;
+                        mem-total: root.mem-total;
+                        io-total: root.io-total;
+                    }
+
+                    // Details of the selected app or process.
+                    if root.details-visible: Rectangle {
+                        height: 168px;
+                        background: Theme.sheet;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        border-radius: 4px;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Label { text: "DETAILS"; }
+                                Text { text: root.details-title; font-weight: 600; color: Theme.ink; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                                Btn { text: "Close"; height: 24px; min-width: 64px; clicked => { root.details-visible = false; } }
+                            }
+                            Flickable {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    alignment: start;
+                                    spacing: 3px;
+                                    for f in root.details: HorizontalLayout {
+                                        spacing: 12px;
+                                        Label { text: f.label; width: 120px; vertical-alignment: top; }
+                                        // Read-only text input, so values can be selected and copied.
+                                        TextInput {
+                                            text: f.value;
+                                            read-only: true;
+                                            font-family: Theme.mono;
+                                            font-size: 12.5px;
+                                            color: Theme.ink;
+                                            wrap: word-wrap;
+                                            horizontal-stretch: 1;
+                                            selection-background-color: Theme.text-selection;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                if root.page == Page.rewind: Placeholder { title: "Rewind"; text: "A 24-hour timeline of what used your CPU, memory and disk. Coming in milestone 2."; }
-                if root.page == Page.startup: Placeholder { title: "Startup"; text: "Boot and sign-in times, and which apps slowed them. Coming in milestone 3."; }
-                if root.page == Page.why: Placeholder { title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
-                if root.page == Page.ports: Placeholder { title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
-                if root.page == Page.services: Placeholder { title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
-                if root.page == Page.alerts: Placeholder { title: "Alerts"; text: "Quiet notifications when an app uses a resource for a long time. Off by default. Coming in milestone 4."; }
-                if root.page == Page.settings: Placeholder { title: "Settings"; text: "Coming later."; }
+                if root.page == Page.rewind: Placeholder { width: parent.width; height: parent.height; title: "Rewind"; text: "A 24-hour timeline of what used your CPU, memory and disk. Coming in milestone 2."; }
+                if root.page == Page.startup: Placeholder { width: parent.width; height: parent.height; title: "Startup"; text: "Boot and sign-in times, and which apps slowed them. Coming in milestone 3."; }
+                if root.page == Page.why: Placeholder { width: parent.width; height: parent.height; title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
+                if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
+                if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
+                if root.page == Page.alerts: Placeholder { width: parent.width; height: parent.height; title: "Alerts"; text: "Quiet notifications when an app uses a resource for a long time. Off by default. Coming in milestone 4."; }
+                if root.page == Page.settings: Placeholder { width: parent.width; height: parent.height; title: "Settings"; text: "Coming later."; }
+                }
             }
 
             // Status bar.

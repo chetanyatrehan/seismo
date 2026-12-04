@@ -17,11 +17,13 @@ use std::time::{Duration, Instant};
 
 use seismo_collect::Collector;
 use seismo_collect::actions::{EndError, end_process};
-use seismo_collect::details::exe_path;
-use seismo_collect::system::{MemoryStatus, local_clock, memory_status};
+use seismo_collect::details::{command_line, exe_path};
+use seismo_collect::priority::{Priority, priority_label, set_priority};
+use seismo_collect::shell::{copy_text, open_file_location};
+use seismo_collect::system::{MemoryStatus, local_clock, local_datetime, memory_status};
 use seismo_core::end::{PlanContext, plan, with_descendants};
 use seismo_core::format;
-use seismo_core::group::{AppGroup, SortBy, group_processes, matches_filter, sort_groups};
+use seismo_core::group::{AppGroup, Member, SortBy, group_processes, matches_filter, sort_groups};
 use seismo_core::process::{ProcessKey, Snapshot};
 use seismo_core::rate::{process_rates, system_cpu_percent};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
@@ -39,7 +41,7 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{Column, MainWindow, Row, StripData};
+use ui::{Column, Field, MainWindow, Row, StripData};
 
 /// Everything the live view remembers between samples.
 struct State {
@@ -59,8 +61,9 @@ struct State {
     strips: Rc<VecModel<StripData>>,
     /// The rows as last shown, filtered and sorted.
     groups: Vec<AppGroup>,
-    /// Id, top and bottom of every row as last shown, for keyboard movement.
-    layout: Vec<(String, f32, f32)>,
+    /// Position of every row as last shown, for keyboard movement.
+    layout: Vec<view::Slot>,
+    details: Rc<VecModel<Field>>,
     /// What the open confirmation would end: a name and the processes, in order.
     pending: Option<(String, Vec<ProcessKey>)>,
     /// A message for the status bar, with the time it was set.
@@ -89,6 +92,7 @@ impl State {
             strips: Rc::new(VecModel::default()),
             groups: Vec::new(),
             layout: Vec::new(),
+            details: Rc::new(VecModel::default()),
             pending: None,
             message: None,
         }
@@ -127,11 +131,20 @@ impl State {
             None => Default::default(),
         };
         let mut groups = group_processes(&current.processes, &rates, self.collector.labels());
+        // Seismo's exe has no version information yet, so name its own row here.
+        let me = std::process::id();
+        if let Some(g) = groups
+            .iter_mut()
+            .find(|g| g.members.len() == 1 && g.members[0].key.pid == me)
+        {
+            g.title = "Seismo".to_string();
+        }
         groups.retain(|g| matches_filter(g, &self.filter));
         sort_groups(&mut groups, self.sort, self.descending);
         let ctx = Context {
             own_pid: std::process::id(),
             windows_dir: self.collector.windows_dir(),
+            total_memory: self.memory.total,
         };
         let models = view::rows(&groups, &self.expanded, &ctx);
         self.layout = view::layout(&models);
@@ -184,6 +197,9 @@ impl State {
             .map_or(0.0, |r| r.cpu_percent);
         let my_memory = me.map_or(0, |p| p.private_working_set);
         ui.set_clock(local_clock().into());
+        ui.set_cpu_total(format!("{:.0}%", self.cpu.last()).into());
+        ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
+        ui.set_io_total(format::rate(self.io.last()).into());
         let left = match &self.message {
             Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
             _ => "I/O counts all reads and writes, including network and devices.".to_string(),
@@ -290,11 +306,207 @@ impl State {
         let Some(id) = view::step(&self.layout, &self.selected, delta) else {
             return;
         };
-        if let Some((_, top, bottom)) = self.layout.iter().find(|(i, _, _)| *i == id) {
-            ui.invoke_ensure_row_visible(*top, *bottom);
+        if let Some(slot) = self.layout.iter().find(|s| s.id == id) {
+            ui.invoke_ensure_row_visible(slot.top, slot.bottom);
         }
         ui.set_selected_id(id.as_str().into());
         self.selected = id;
+        if ui.get_details_visible() {
+            self.show_details(ui);
+        }
+    }
+
+    /// The process the selection stands for: the process itself, or an app's busiest one.
+    fn selected_member(&self) -> Option<(&AppGroup, &Member)> {
+        if let Some(rest) = self.selected.strip_prefix("pid:") {
+            let (pid, created) = rest.split_once(':')?;
+            let key = ProcessKey {
+                pid: pid.parse().ok()?,
+                create_time: created.parse().ok()?,
+            };
+            return self
+                .groups
+                .iter()
+                .find_map(|g| g.members.iter().find(|m| m.key == key).map(|m| (g, m)));
+        }
+        let g = self.groups.iter().find(|g| g.id == self.selected)?;
+        Some((g, g.members.first()?))
+    }
+
+    /// Fills the details pane for the selection.
+    fn show_details(&mut self, ui: &MainWindow) {
+        let Some((g, m)) = self.selected_member() else {
+            ui.set_details_visible(false);
+            return;
+        };
+        let parent = self
+            .current
+            .as_ref()
+            .and_then(|s| s.processes.iter().find(|p| p.pid == m.parent_pid))
+            .map_or_else(
+                || format!("PID {} (no longer running)", m.parent_pid),
+                |p| format!("{} · PID {}", p.name, p.pid),
+            );
+        let field = |label: &str, value: String| Field {
+            label: label.into(),
+            value: value.into(),
+        };
+        let unknown = || "not available without administrator rights".to_string();
+        let is_app = !self.selected.starts_with("pid:");
+        let mut fields = Vec::new();
+        if is_app && g.members.len() > 1 {
+            fields.push(field(
+                "App",
+                format!(
+                    "{} · {} processes · {} in total",
+                    g.title,
+                    g.members.len(),
+                    format::memory(g.memory)
+                ),
+            ));
+            fields.push(field(
+                "Shown process",
+                "the busiest one; expand the row to pick another".into(),
+            ));
+        }
+        fields.extend([
+            field("Image", m.name.clone()),
+            field("Process ID", m.key.pid.to_string()),
+            field("Parent", parent),
+            field("Path", m.path.clone().unwrap_or_else(unknown)),
+            field(
+                "Command line",
+                command_line(m.key.pid).unwrap_or_else(unknown),
+            ),
+            field(
+                "Started",
+                local_datetime(m.key.create_time).unwrap_or_else(unknown),
+            ),
+            field(
+                "Priority",
+                priority_label(m.key.pid).map_or_else(unknown, str::to_string),
+            ),
+            field("Memory", format::memory(m.memory)),
+            field("Threads", m.threads.to_string()),
+            field("Handles", m.handles.to_string()),
+            field(
+                "Session",
+                if m.session_id == 0 {
+                    "0 (services and system)".into()
+                } else {
+                    m.session_id.to_string()
+                },
+            ),
+        ]);
+        self.details.set_vec(fields);
+        ui.set_details_title(
+            if is_app {
+                g.title.clone()
+            } else {
+                format!("{} · PID {}", m.name, m.key.pid)
+            }
+            .into(),
+        );
+        ui.set_details_visible(true);
+    }
+
+    /// Carries out a right-click menu command (or Enter for details) on a row.
+    fn menu(&mut self, ui: &MainWindow, id: &str, action: &str) {
+        self.selected = id.to_string();
+        ui.set_selected_id(id.into());
+        match action {
+            "end" => self.request_end(ui, false),
+            "tree" => self.request_end(ui, true),
+            "details" => self.show_details(ui),
+            "hide-details" => ui.set_details_visible(false),
+            "toggle" => {
+                if !self.expanded.remove(id) {
+                    self.expanded.insert(id.to_string());
+                }
+                self.render(ui);
+            }
+            "open" => {
+                let path = self.selected_member().and_then(|(g, m)| {
+                    m.path
+                        .clone()
+                        .or_else(|| g.members.iter().find_map(|x| x.path.clone()))
+                });
+                let note = match path {
+                    Some(path) => match open_file_location(&path) {
+                        Ok(()) => format!("Opened the folder of {path}."),
+                        Err(e) => format!("Could not open the folder: {e}."),
+                    },
+                    None => "The file path of this process is not available without administrator rights.".into(),
+                };
+                self.note(ui, note);
+            }
+            copy if copy.starts_with("copy:") => {
+                let Some((g, m)) = self.selected_member() else {
+                    return;
+                };
+                let (what, text) = match &copy[5..] {
+                    "name" => (
+                        "name",
+                        if id.starts_with("pid:") {
+                            m.name.clone()
+                        } else {
+                            g.title.clone()
+                        },
+                    ),
+                    "pid" => ("process ID", m.key.pid.to_string()),
+                    "path" => ("file path", m.path.clone().unwrap_or_default()),
+                    _ => ("command line", command_line(m.key.pid).unwrap_or_default()),
+                };
+                let note = if text.is_empty() {
+                    format!("The {what} is not available without administrator rights.")
+                } else {
+                    match copy_text(&text) {
+                        Ok(()) => format!("Copied the {what}."),
+                        Err(_) => "Could not copy: another app is using the clipboard.".into(),
+                    }
+                };
+                self.note(ui, note);
+            }
+            set if set.starts_with("priority:") => {
+                let priority = match &set[9..] {
+                    "high" => Priority::High,
+                    "above-normal" => Priority::AboveNormal,
+                    "below-normal" => Priority::BelowNormal,
+                    "low" => Priority::Low,
+                    _ => Priority::Normal,
+                };
+                let Some((name, keys)) = self.selected_targets(false) else {
+                    return;
+                };
+                let (mut done, mut admin) = (0, 0);
+                for key in keys {
+                    match set_priority(key, priority) {
+                        Ok(()) => done += 1,
+                        Err(EndError::NeedsAdmin) => admin += 1,
+                        Err(_) => {}
+                    }
+                }
+                let mut note = format!(
+                    "Set {} to {} priority for {done} of its processes.",
+                    name,
+                    priority.label().to_lowercase()
+                );
+                if admin > 0 {
+                    note.push_str(&format!(" {admin} need administrator rights."));
+                }
+                self.note(ui, note);
+                if ui.get_details_visible() {
+                    self.show_details(ui);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Shows a short message in the status bar.
+    fn note(&mut self, ui: &MainWindow, text: String) {
+        ui.set_status_left(text.as_str().into());
+        self.message = Some((text, Instant::now()));
     }
 }
 
@@ -331,7 +543,11 @@ fn to_slint_row(r: RowModel) -> Row {
         subtitle: r.subtitle.into(),
         procs: r.procs.into(),
         cpu: r.cpu.into(),
-        cpu_share: r.cpu_share,
+        cpu_heat: r.cpu_heat,
+        mem_heat: r.mem_heat,
+        io_heat: r.io_heat,
+        header: r.header,
+        has_path: r.has_path,
         memory: r.memory.into(),
         io: r.io.into(),
         hot: r.hot,
@@ -389,6 +605,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let s = state.borrow();
         ui.set_rows(ModelRc::from(s.rows.clone()));
         ui.set_strips(ModelRc::from(s.strips.clone()));
+        ui.set_details(ModelRc::from(s.details.clone()));
     }
     // The first frame shows real rows: one sample now, rates from the next one.
     {
@@ -507,6 +724,14 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_move_selection(move |delta| {
         if let Some(ui) = weak.upgrade() {
             st.borrow_mut().move_selection(&ui, delta);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_menu(move |id, action| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().menu(&ui, &id, &action);
         }
     });
 

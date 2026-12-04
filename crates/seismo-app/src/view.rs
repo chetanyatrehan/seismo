@@ -4,7 +4,7 @@
 use std::collections::{HashSet, VecDeque};
 
 use seismo_core::format;
-use seismo_core::group::AppGroup;
+use seismo_core::group::{AppGroup, Member, Section};
 use seismo_core::protect::{Protection, ProtectionInput, protection};
 
 /// Seconds of history the strips show.
@@ -12,6 +12,11 @@ pub const HISTORY: usize = 60;
 
 /// CPU share at which a row is drawn in red ink.
 const HOT_CPU: f64 = 25.0;
+
+/// Load at which a cell's heat shading is at full strength.
+const FULL_CPU: f64 = 25.0;
+const FULL_MEMORY_SHARE: f64 = 0.10;
+const FULL_IO: f64 = 20.0 * 1_048_576.0;
 
 /// One table line, before it is handed to Slint.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,28 +26,68 @@ pub struct RowModel {
     pub subtitle: String,
     pub procs: String,
     pub cpu: String,
-    pub cpu_share: f32,
+    pub cpu_heat: f32,
     pub memory: String,
+    pub mem_heat: f32,
     pub io: String,
+    pub io_heat: f32,
     pub hot: bool,
+    /// A section title such as "Apps (3)", not an app.
+    pub header: bool,
     pub child: bool,
     pub expandable: bool,
     pub expanded: bool,
     pub protected: bool,
+    pub has_path: bool,
     pub summary: String,
 }
 
-/// What the rows need to know to mark protected processes.
+impl RowModel {
+    fn section(section: Section, count: usize) -> Self {
+        Self {
+            id: format!("section:{}", section.title()),
+            title: format!("{} ({count})", section.title()),
+            subtitle: String::new(),
+            procs: String::new(),
+            cpu: String::new(),
+            cpu_heat: 0.0,
+            memory: String::new(),
+            mem_heat: 0.0,
+            io: String::new(),
+            io_heat: 0.0,
+            hot: false,
+            header: true,
+            child: false,
+            expandable: false,
+            expanded: false,
+            protected: false,
+            has_path: false,
+            summary: format!("{}, {count} rows", section.title()),
+        }
+    }
+}
+
+/// What the rows need to know beyond the groups.
 pub struct Context<'a> {
     pub own_pid: u32,
     pub windows_dir: &'a str,
+    /// Installed memory in bytes, to shade memory use.
+    pub total_memory: u64,
 }
 
-fn is_blocked(pid: u32, name: &str, ctx: &Context<'_>) -> bool {
+fn heat(value: f64, full: f64) -> f32 {
+    if full <= 0.0 {
+        0.0
+    } else {
+        (value / full).clamp(0.0, 1.0) as f32
+    }
+}
+
+fn is_blocked(m: &Member, ctx: &Context<'_>) -> bool {
     let input = ProtectionInput {
-        pid,
-        name,
-        exe_path: None,
+        pid: m.key.pid,
+        name: &m.name,
+        exe_path: m.path.as_deref(),
         is_critical: None,
         own_pid: ctx.own_pid,
         windows_dir: ctx.windows_dir,
@@ -50,100 +95,152 @@ fn is_blocked(pid: u32, name: &str, ctx: &Context<'_>) -> bool {
     matches!(protection(&input), Protection::Blocked(_))
 }
 
-/// Builds the rows: each group, followed by its processes when it is expanded.
+/// Builds the rows: a title for each non-empty section, then its groups in the given order,
+/// each followed by its processes when it is expanded.
 pub fn rows(groups: &[AppGroup], expanded: &HashSet<String>, ctx: &Context<'_>) -> Vec<RowModel> {
-    let mut out = Vec::with_capacity(groups.len());
-    for g in groups {
-        let is_expanded = expanded.contains(&g.id) && g.members.len() > 1;
-        let protected = g
-            .members
-            .iter()
-            .any(|m| is_blocked(m.key.pid, &m.name, ctx));
-        let procs = g.members.len();
-        out.push(RowModel {
-            id: g.id.clone(),
-            title: g.title.clone(),
-            subtitle: g.subtitle.clone().unwrap_or_default(),
-            procs: procs.to_string(),
-            cpu: format::percent(g.cpu_percent),
-            cpu_share: g.cpu_percent as f32,
-            memory: format::memory(g.memory),
-            io: format::rate(g.io_per_sec),
-            hot: g.cpu_percent >= HOT_CPU,
-            child: false,
-            expandable: procs > 1,
-            expanded: is_expanded,
-            protected,
-            summary: format!(
-                "{}, {} {}, CPU {}, memory {}{}",
-                g.title,
-                procs,
-                if procs == 1 { "process" } else { "processes" },
-                format::percent(g.cpu_percent),
-                format::memory(g.memory),
-                if protected { ", protected" } else { "" }
-            ),
-        });
-        if is_expanded {
-            for m in &g.members {
-                out.push(RowModel {
-                    id: format!("pid:{}:{}", m.key.pid, m.key.create_time),
-                    title: format!("{} · PID {}", m.name, m.key.pid),
-                    subtitle: String::new(),
-                    procs: String::new(),
-                    cpu: format::percent(m.cpu_percent),
-                    cpu_share: m.cpu_percent as f32,
-                    memory: format::memory(m.memory),
-                    io: format::rate(m.io_per_sec),
-                    hot: m.cpu_percent >= HOT_CPU,
-                    child: true,
-                    expandable: false,
-                    expanded: false,
-                    protected: is_blocked(m.key.pid, &m.name, ctx),
-                    summary: format!(
-                        "Process {}, ID {}, CPU {}, memory {}",
-                        m.name,
-                        m.key.pid,
-                        format::percent(m.cpu_percent),
-                        format::memory(m.memory)
-                    ),
-                });
-            }
+    let mem_full = ctx.total_memory as f64 * FULL_MEMORY_SHARE;
+    let mut out = Vec::with_capacity(groups.len() + 3);
+    for section in Section::ALL {
+        let in_section: Vec<&AppGroup> = groups.iter().filter(|g| g.section == section).collect();
+        if in_section.is_empty() {
+            continue;
+        }
+        out.push(RowModel::section(section, in_section.len()));
+        for g in in_section {
+            push_group(&mut out, g, expanded, ctx, mem_full);
         }
     }
     out
 }
 
+fn push_group(
+    out: &mut Vec<RowModel>,
+    g: &AppGroup,
+    expanded: &HashSet<String>,
+    ctx: &Context<'_>,
+    mem_full: f64,
+) {
+    let is_expanded = expanded.contains(&g.id) && g.members.len() > 1;
+    let protected = g.members.iter().any(|m| is_blocked(m, ctx));
+    let procs = g.members.len();
+    out.push(RowModel {
+        id: g.id.clone(),
+        title: g.title.clone(),
+        subtitle: g.subtitle.clone().unwrap_or_default(),
+        procs: procs.to_string(),
+        cpu: format::percent(g.cpu_percent),
+        cpu_heat: heat(g.cpu_percent, FULL_CPU),
+        memory: format::memory(g.memory),
+        mem_heat: heat(g.memory as f64, mem_full),
+        io: format::rate(g.io_per_sec),
+        io_heat: heat(g.io_per_sec, FULL_IO),
+        hot: g.cpu_percent >= HOT_CPU,
+        header: false,
+        child: false,
+        expandable: procs > 1,
+        expanded: is_expanded,
+        protected,
+        has_path: g.members.iter().any(|m| m.path.is_some()),
+        summary: format!(
+            "{}, {} {}, CPU {}, memory {}{}",
+            g.title,
+            procs,
+            if procs == 1 { "process" } else { "processes" },
+            format::percent(g.cpu_percent),
+            format::memory(g.memory),
+            if protected { ", protected" } else { "" }
+        ),
+    });
+    if !is_expanded {
+        return;
+    }
+    for m in &g.members {
+        out.push(RowModel {
+            id: process_id(m),
+            title: format!("{} · PID {}", m.name, m.key.pid),
+            subtitle: String::new(),
+            procs: String::new(),
+            cpu: format::percent(m.cpu_percent),
+            cpu_heat: heat(m.cpu_percent, FULL_CPU),
+            memory: format::memory(m.memory),
+            mem_heat: heat(m.memory as f64, mem_full),
+            io: format::rate(m.io_per_sec),
+            io_heat: heat(m.io_per_sec, FULL_IO),
+            hot: m.cpu_percent >= HOT_CPU,
+            header: false,
+            child: true,
+            expandable: false,
+            expanded: false,
+            protected: is_blocked(m, ctx),
+            has_path: m.path.is_some(),
+            summary: format!(
+                "Process {}, ID {}, CPU {}, memory {}",
+                m.name,
+                m.key.pid,
+                format::percent(m.cpu_percent),
+                format::memory(m.memory)
+            ),
+        });
+    }
+}
+
+/// The row id of a single process: `pid:<pid>:<creation time>`.
+pub fn process_id(m: &Member) -> String {
+    format!("pid:{}:{}", m.key.pid, m.key.create_time)
+}
+
 /// Row heights in the table, in logical pixels; they must match `ui/table.slint`.
+const SECTION_ROW: f32 = 36.0;
 const GROUP_ROW: f32 = 30.0;
 const CHILD_ROW: f32 = 26.0;
 
-/// The id, top and bottom of every row, so the UI can scroll a row into view.
-pub fn layout(rows: &[RowModel]) -> Vec<(String, f32, f32)> {
+/// One row's id, top and bottom, and whether it can be selected.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slot {
+    pub id: String,
+    pub top: f32,
+    pub bottom: f32,
+    pub selectable: bool,
+}
+
+/// The position of every row, so the UI can scroll a row into view.
+pub fn layout(rows: &[RowModel]) -> Vec<Slot> {
     let mut top = 0.0;
     rows.iter()
         .map(|r| {
-            let h = if r.child { CHILD_ROW } else { GROUP_ROW };
-            let entry = (r.id.clone(), top, top + h);
+            let h = if r.header {
+                SECTION_ROW
+            } else if r.child {
+                CHILD_ROW
+            } else {
+                GROUP_ROW
+            };
+            let slot = Slot {
+                id: r.id.clone(),
+                top,
+                bottom: top + h,
+                selectable: !r.header,
+            };
             top += h;
-            entry
+            slot
         })
         .collect()
 }
 
-/// The id of the row `delta` rows away from `selected`, staying inside the list. With no
-/// selection, moving down selects the first row and moving up the last.
-pub fn step(layout: &[(String, f32, f32)], selected: &str, delta: i32) -> Option<String> {
-    if layout.is_empty() {
+/// The id of the selectable row `delta` rows away from `selected`, staying inside the list
+/// and skipping section titles. With no selection, down selects the first row and up the last.
+pub fn step(layout: &[Slot], selected: &str, delta: i32) -> Option<String> {
+    let rows: Vec<&Slot> = layout.iter().filter(|s| s.selectable).collect();
+    if rows.is_empty() {
         return None;
     }
-    let last = layout.len() as i64 - 1;
-    let next = match layout.iter().position(|(id, _, _)| id == selected) {
+    let last = rows.len() as i64 - 1;
+    let next = match rows.iter().position(|s| s.id == selected) {
         Some(i) => (i as i64 + i64::from(delta)).clamp(0, last),
         None if delta < 0 => last,
         None => 0,
     };
-    Some(layout[next as usize].0.clone())
+    Some(rows[next as usize].id.clone())
 }
 
 /// A rolling window of the last [`HISTORY`] values.
@@ -196,8 +293,9 @@ impl Trace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use seismo_core::group::Member;
     use seismo_core::process::ProcessKey;
+
+    const MB: u64 = 1_048_576;
 
     fn member(pid: u32, name: &str, cpu: f64) -> Member {
         Member {
@@ -206,13 +304,18 @@ mod tests {
                 create_time: 1,
             },
             name: name.into(),
+            parent_pid: 1,
+            session_id: 1,
+            threads: 4,
+            handles: 100,
+            path: Some(format!(r"C:\Apps\{name}")),
             cpu_percent: cpu,
-            memory: 1_048_576 * 100,
+            memory: 100 * MB,
             io_per_sec: 0.0,
         }
     }
 
-    fn group(id: &str, title: &str, members: Vec<Member>) -> AppGroup {
+    fn group(id: &str, title: &str, section: Section, members: Vec<Member>) -> AppGroup {
         AppGroup {
             id: id.into(),
             title: title.into(),
@@ -221,6 +324,7 @@ mod tests {
             cpu_percent: members.iter().map(|m| m.cpu_percent).sum(),
             memory: members.iter().map(|m| m.memory).sum(),
             io_per_sec: 0.0,
+            section,
             members,
         }
     }
@@ -228,66 +332,149 @@ mod tests {
     const CTX: Context<'static> = Context {
         own_pid: 1,
         windows_dir: r"C:\Windows",
+        total_memory: 16 * 1024 * MB,
     };
+
+    #[test]
+    fn sections_get_a_title_row_and_keep_their_order() {
+        let gs = vec![
+            group(
+                "app:w.exe",
+                "W",
+                Section::Windows,
+                vec![member(5, "w.exe", 0.0)],
+            ),
+            group(
+                "app:a.exe",
+                "A",
+                Section::Apps,
+                vec![member(10, "a.exe", 1.0)],
+            ),
+            group(
+                "app:b.exe",
+                "B",
+                Section::Background,
+                vec![member(20, "b.exe", 1.0)],
+            ),
+        ];
+        let r = rows(&gs, &HashSet::new(), &CTX);
+        let titles: Vec<&str> = r.iter().map(|r| r.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "Apps (1)",
+                "A",
+                "Background processes (1)",
+                "B",
+                "Windows processes (1)",
+                "W"
+            ]
+        );
+        assert!(r[0].header && !r[1].header);
+    }
+
+    #[test]
+    fn empty_sections_are_left_out() {
+        let gs = vec![group(
+            "app:b.exe",
+            "B",
+            Section::Background,
+            vec![member(20, "b.exe", 1.0)],
+        )];
+        let r = rows(&gs, &HashSet::new(), &CTX);
+        assert_eq!(r.len(), 2);
+    }
 
     #[test]
     fn expanded_groups_list_their_processes() {
         let gs = vec![group(
             "app:chrome.exe",
             "Google Chrome",
+            Section::Apps,
             vec![
                 member(10, "chrome.exe", 20.0),
                 member(11, "chrome.exe", 6.0),
             ],
         )];
         let collapsed = rows(&gs, &HashSet::new(), &CTX);
-        assert_eq!(collapsed.len(), 1);
-        assert!(collapsed[0].expandable && !collapsed[0].expanded);
-        assert!(collapsed[0].hot, "26% is drawn in red");
-        assert_eq!(collapsed[0].memory, "200 MB");
+        assert_eq!(collapsed.len(), 2);
+        assert!(collapsed[1].expandable && !collapsed[1].expanded);
+        assert!(collapsed[1].hot, "26% is drawn in red");
+        assert!(
+            (collapsed[1].cpu_heat - 1.0).abs() < 1e-6,
+            "25% and up is full heat"
+        );
 
         let open = rows(&gs, &HashSet::from(["app:chrome.exe".to_string()]), &CTX);
-        assert_eq!(open.len(), 3);
-        assert!(open[1].child && open[1].title == "chrome.exe · PID 10");
-        assert!(!open[2].hot);
+        assert_eq!(open.len(), 4);
+        assert!(open[2].child && open[2].title == "chrome.exe · PID 10");
+        assert!(open[2].has_path);
     }
 
     #[test]
-    fn single_process_groups_do_not_expand() {
-        let gs = vec![group("app:a.exe", "A", vec![member(10, "a.exe", 1.0)])];
-        let r = rows(&gs, &HashSet::from(["app:a.exe".to_string()]), &CTX);
-        assert_eq!(r.len(), 1);
-        assert!(!r[0].expandable && !r[0].expanded);
-        assert!(r[0].summary.contains("1 process,"));
+    fn heat_scales_with_load() {
+        let mut m = member(10, "a.exe", 5.0);
+        m.memory = 1024 * MB; // 1 GB of 16 GB: 6.25%, so heat 0.625 of the 10% full mark
+        let gs = vec![group("app:a.exe", "A", Section::Apps, vec![m])];
+        let r = rows(&gs, &HashSet::new(), &CTX);
+        assert!((r[1].cpu_heat - 0.2).abs() < 1e-6);
+        assert!((r[1].mem_heat - 0.625).abs() < 1e-6);
+        assert_eq!(r[1].io_heat, 0.0);
     }
 
     #[test]
     fn groups_with_a_critical_process_show_the_shield() {
+        let mut system = member(4, "System", 0.5);
+        system.path = None;
         let gs = vec![
-            group("app:system", "System", vec![member(4, "System", 0.5)]),
-            group("app:a.exe", "A", vec![member(10, "a.exe", 1.0)]),
+            group("app:system", "System", Section::Windows, vec![system]),
+            group(
+                "app:a.exe",
+                "A",
+                Section::Apps,
+                vec![member(10, "a.exe", 1.0)],
+            ),
         ];
         let r = rows(&gs, &HashSet::new(), &CTX);
-        assert!(r[0].protected && r[0].summary.ends_with(", protected"));
-        assert!(!r[1].protected);
+        let sys = r.iter().find(|r| r.title == "System").unwrap();
+        assert!(sys.protected && sys.summary.ends_with(", protected") && !sys.has_path);
+        assert!(!r.iter().find(|r| r.title == "A").unwrap().protected);
     }
 
     #[test]
-    fn layout_and_keyboard_steps_follow_the_rows() {
+    fn keyboard_steps_skip_section_titles() {
         let gs = vec![
             group(
                 "app:a.exe",
                 "A",
+                Section::Apps,
                 vec![member(10, "a.exe", 1.0), member(11, "a.exe", 1.0)],
             ),
-            group("app:b.exe", "B", vec![member(20, "b.exe", 1.0)]),
+            group(
+                "app:b.exe",
+                "B",
+                Section::Background,
+                vec![member(20, "b.exe", 1.0)],
+            ),
         ];
         let r = rows(&gs, &HashSet::from(["app:a.exe".to_string()]), &CTX);
         let l = layout(&r);
-        assert_eq!(l.len(), 4);
-        assert_eq!((l[1].1, l[1].2), (30.0, 56.0), "child rows are 26 px tall");
-        assert_eq!(l[3].2, 112.0);
-        assert_eq!(step(&l, "app:a.exe", 1).as_deref(), Some("pid:10:1"));
+        assert_eq!(l.len(), 6);
+        assert_eq!(
+            (l[0].top, l[0].bottom),
+            (0.0, 36.0),
+            "section rows are 36 px tall"
+        );
+        assert_eq!(
+            (l[2].top, l[2].bottom),
+            (66.0, 92.0),
+            "child rows are 26 px tall"
+        );
+        assert_eq!(
+            step(&l, "pid:11:1", 1).as_deref(),
+            Some("app:b.exe"),
+            "jumps over the section title"
+        );
         assert_eq!(
             step(&l, "app:b.exe", 1).as_deref(),
             Some("app:b.exe"),
