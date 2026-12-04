@@ -12,6 +12,7 @@ mod bytes;
 mod collector;
 mod handle;
 
+pub mod actions;
 pub mod details;
 pub mod processes;
 pub mod services;
