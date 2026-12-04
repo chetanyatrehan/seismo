@@ -13,9 +13,6 @@ export struct Row {
     cpu-heat: float,
     memory: string,
     mem-heat: float,
-    // Reads and writes per second. Exact disk use per app needs administrator rights.
-    disk: string,
-    disk-heat: float,
     gpu: string,
     gpu-heat: float,
     // Busy for a while: the number is drawn bold.
@@ -36,14 +33,13 @@ export struct Row {
     summary: string,
 }
 
-export enum Column { name, cpu, memory, disk, gpu }
+export enum Column { name, cpu, memory, gpu }
 
 // Column widths, shared by the header and the rows; the user can drag them wider or
 // narrower. Row heights must match `src/view.rs`.
 export global Cols {
     in-out property <length> cpu: 84px;
     in-out property <length> memory: 100px;
-    in-out property <length> disk: 96px;
     in-out property <length> gpu: 72px;
     out property <length> min: 56px;
     out property <length> max: 260px;
@@ -297,7 +293,6 @@ component RowView inherits Rectangle {
         }
         HeatCell { width: Cols.cpu; text: root.data.cpu; heat: root.data.cpu-heat; hot: root.data.hot; dim: root.data.child; }
         HeatCell { width: Cols.memory; text: root.data.memory; heat: root.data.mem-heat; dim: root.data.child; }
-        HeatCell { width: Cols.disk; text: root.data.disk; heat: root.data.disk-heat; dim: root.data.child; }
         HeatCell { width: Cols.gpu; text: root.data.gpu; heat: root.data.gpu-heat; dim: root.data.child; }
         // Room for the list's scroll bar, so the last column is not covered by it.
         Rectangle { width: 12px; }
@@ -313,7 +308,6 @@ export component AppTable inherits Rectangle {
     // Whole-machine totals shown above the columns, like "21%".
     in property <string> cpu-total;
     in property <string> mem-total;
-    in property <string> disk-total;
     in property <string> gpu-total;
     callback sort(Column);
     callback select(string);
@@ -347,17 +341,6 @@ export component AppTable inherits Rectangle {
             HeaderCell { text: "CPU"; total: root.cpu-total; right: true; width: Cols.cpu - 9px; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
             ResizeHandle { size <=> Cols.memory; }
             HeaderCell { text: "Memory"; total: root.mem-total; right: true; width: Cols.memory - 9px; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
-            ResizeHandle { size <=> Cols.disk; }
-            HeaderCell {
-                text: "Disk";
-                total: root.disk-total;
-                note: "Total: time the disk was busy. Per app: reads and writes per second.";
-                right: true;
-                width: Cols.disk - 9px;
-                sorted: root.sort-column == Column.disk;
-                descending: root.sort-descending;
-                clicked => { root.sort(Column.disk); }
-            }
             ResizeHandle { size <=> Cols.gpu; }
             HeaderCell { text: "GPU"; total: root.gpu-total; right: true; width: Cols.gpu - 9px; sorted: root.sort-column == Column.gpu; descending: root.sort-descending; clicked => { root.sort(Column.gpu); } }
             Rectangle { width: 12px; }

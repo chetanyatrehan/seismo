@@ -19,7 +19,7 @@ export struct StripData {
     detail: string,
     trace: string,
     pen: float,
-    // 0 = CPU, 1 = memory, 2 = disk, 3 = network, 4 = GPU.
+    // 0 = CPU, 1 = memory, 2 = GPU.
     metric: int,
 }
 
@@ -124,7 +124,6 @@ export component MainWindow inherits Window {
     // Totals above the table's columns.
     in property <string> cpu-total;
     in property <string> mem-total;
-    in property <string> disk-total;
     in property <string> gpu-total;
 
     // Settings. The graphs above the table can be turned off; the theme is "system",
@@ -298,7 +297,6 @@ export component MainWindow inherits Window {
                         menu(id, action) => { root.menu(id, action); }
                         cpu-total: root.cpu-total;
                         mem-total: root.mem-total;
-                        disk-total: root.disk-total;
                         gpu-total: root.gpu-total;
                     }
 
@@ -370,7 +368,7 @@ export component MainWindow inherits Window {
                                 VerticalLayout {
                                     horizontal-stretch: 1;
                                     Text { text: "Graphs above the table"; color: Theme.ink; font-weight: 600; }
-                                    Text { text: "CPU, memory, disk, network and GPU over the last minute. Turn them off to give the table more room; the totals stay in the column headers."; color: Theme.ink-2; wrap: word-wrap; }
+                                    Text { text: "CPU, memory and GPU over the last minute. Turn them off to give the table more room; the totals stay in the column headers."; color: Theme.ink-2; wrap: word-wrap; }
                                 }
                                 Switch {
                                     on: root.show-graphs;

@@ -15,7 +15,7 @@ pub enum ThemeChoice {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
-    /// Show the CPU, memory, disk, network and GPU graphs above the table.
+    /// Show the CPU, memory and GPU graphs above the table.
     pub show_graphs: bool,
     pub theme: ThemeChoice,
 }

@@ -54,8 +54,6 @@ struct State {
     memory: MemoryStatus,
     cpu: Trace,
     mem: Trace,
-    disk: Trace,
-    net: Trace,
     gpu: Trace,
     sort: SortBy,
     descending: bool,
@@ -92,8 +90,6 @@ impl State {
             memory: MemoryStatus::default(),
             cpu: Trace::default(),
             mem: Trace::default(),
-            disk: Trace::default(),
-            net: Trace::default(),
             gpu: Trace::default(),
             sort: SortBy::Cpu,
             descending: true,
@@ -123,11 +119,7 @@ impl State {
             self.cpu
                 .push(system_cpu_percent(current.system, snapshot.system));
         }
-        let d = &snapshot.devices;
-        self.disk.push(d.disk_active_percent);
-        self.net
-            .push(d.network_received_per_sec + d.network_sent_per_sec);
-        self.gpu.push(d.gpu_percent);
+        self.gpu.push(snapshot.devices.gpu_percent);
         if self.memory.total > 0 {
             self.mem
                 .push(self.memory.used() as f64 / self.memory.total as f64 * 100.0);
@@ -176,14 +168,9 @@ impl State {
 
         let (cpu_path, cpu_pen) = self.cpu.path(100.0);
         let (mem_path, mem_pen) = self.mem.path(100.0);
-        let (disk_path, disk_pen) = self.disk.path(100.0);
         let (gpu_path, gpu_pen) = self.gpu.path(100.0);
-        // The network has no fixed maximum: scale to the busiest second shown, at least
-        // 1 Mb/s (125,000 bytes per second).
-        let (net_path, net_pen) = self.net.path(self.net.max().max(125_000.0));
         let gb = |bytes: u64| format!("{:.1}", bytes as f64 / 1_073_741_824.0);
         let d = &current.devices;
-        let (net_value, net_unit) = split_unit(&format::bits(self.net.last()));
         let gpu_detail = match (d.gpu_engine.as_str(), d.gpu_dedicated_bytes) {
             ("", 0) => "idle".to_string(),
             ("", bytes) => format!("{} GB dedicated", gb(bytes)),
@@ -211,30 +198,6 @@ impl State {
                 mem_pen,
             ),
             strip(
-                "DISK",
-                format!("{:.0}", self.disk.last()),
-                "% active",
-                format!(
-                    "read {} · write {}",
-                    format::rate(d.disk_read_per_sec),
-                    format::rate(d.disk_write_per_sec)
-                ),
-                disk_path,
-                disk_pen,
-            ),
-            strip(
-                "NETWORK",
-                net_value,
-                &net_unit,
-                format!(
-                    "↓ {} · ↑ {}",
-                    format::bits(d.network_received_per_sec),
-                    format::bits(d.network_sent_per_sec)
-                ),
-                net_path,
-                net_pen,
-            ),
-            strip(
                 "GPU",
                 format!("{:.0}", self.gpu.last()),
                 "%",
@@ -255,11 +218,10 @@ impl State {
         ui.set_clock(local_clock().into());
         ui.set_cpu_total(format!("{:.0}%", self.cpu.last()).into());
         ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
-        ui.set_disk_total(format!("{:.0}%", self.disk.last()).into());
         ui.set_gpu_total(format!("{:.0}%", self.gpu.last()).into());
         let left = match &self.message {
             Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
-            _ => "Disk per app: reads and writes per second. The disk total is the time the disk was busy.".to_string(),
+            _ => "Right-click an app for more actions. Press / to filter, Delete to end the selected app.".to_string(),
         };
         ui.set_status_left(left.into());
         ui.set_status_right(
@@ -582,22 +544,12 @@ fn strip(
         detail: detail.into(),
         trace: trace.into(),
         pen,
-        // Picks the strip's colour: CPU blue, memory violet, disk green, network orange, GPU teal.
+        // Picks the strip's colour: CPU blue, memory violet, GPU teal.
         metric: match label {
             "CPU" => 0,
             "MEMORY" => 1,
-            "DISK" => 2,
-            "NETWORK" => 3,
-            _ => 4,
+            _ => 2,
         },
-    }
-}
-
-/// "18.2 MB/s" -> ("18.2", "MB/s").
-fn split_unit(text: &str) -> (String, String) {
-    match text.split_once(' ') {
-        Some((v, u)) => (v.to_string(), u.to_string()),
-        None => (text.to_string(), String::new()),
     }
 }
 
@@ -637,8 +589,6 @@ fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
         cpu: r.cpu.into(),
         cpu_heat: r.cpu_heat,
         mem_heat: r.mem_heat,
-        disk: r.disk.into(),
-        disk_heat: r.disk_heat,
         gpu: r.gpu.into(),
         gpu_heat: r.gpu_heat,
         header: r.header,
@@ -659,7 +609,8 @@ fn column_of(by: SortBy) -> Column {
         SortBy::Name | SortBy::Processes => Column::Name,
         SortBy::Cpu => Column::Cpu,
         SortBy::Memory => Column::Memory,
-        SortBy::Io => Column::Disk,
+        // Disk I/O is not shown as a column.
+        SortBy::Io => Column::Cpu,
         SortBy::Gpu => Column::Gpu,
     }
 }
@@ -669,7 +620,6 @@ fn sort_of(column: Column) -> SortBy {
         Column::Name => SortBy::Name,
         Column::Cpu => SortBy::Cpu,
         Column::Memory => SortBy::Memory,
-        Column::Disk => SortBy::Io,
         Column::Gpu => SortBy::Gpu,
     }
 }

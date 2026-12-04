@@ -16,7 +16,6 @@ const HOT_CPU: f64 = 25.0;
 /// Load at which a cell's heat shading is at full strength.
 const FULL_CPU: f64 = 25.0;
 const FULL_MEMORY_SHARE: f64 = 0.10;
-const FULL_IO: f64 = 20.0 * 1_048_576.0;
 const FULL_GPU: f64 = 50.0;
 
 /// One table line, before it is handed to Slint.
@@ -29,9 +28,6 @@ pub struct RowModel {
     pub cpu_heat: f32,
     pub memory: String,
     pub mem_heat: f32,
-    /// Reads and writes per second.
-    pub disk: String,
-    pub disk_heat: f32,
     pub gpu: String,
     pub gpu_heat: f32,
     pub hot: bool,
@@ -59,8 +55,6 @@ impl RowModel {
             cpu_heat: 0.0,
             memory: String::new(),
             mem_heat: 0.0,
-            disk: String::new(),
-            disk_heat: 0.0,
             gpu: String::new(),
             gpu_heat: 0.0,
             hot: false,
@@ -145,8 +139,6 @@ fn push_group(
         cpu_heat: heat(g.cpu_percent, FULL_CPU),
         memory: format::memory(g.memory),
         mem_heat: heat(g.memory as f64, mem_full),
-        disk: format::rate(g.io_per_sec),
-        disk_heat: heat(g.io_per_sec, FULL_IO),
         gpu: format::percent(g.gpu_percent),
         gpu_heat: heat(g.gpu_percent, FULL_GPU),
         hot: g.cpu_percent >= HOT_CPU,
@@ -180,8 +172,6 @@ fn push_group(
             cpu_heat: heat(m.cpu_percent, FULL_CPU),
             memory: format::memory(m.memory),
             mem_heat: heat(m.memory as f64, mem_full),
-            disk: format::rate(m.io_per_sec),
-            disk_heat: heat(m.io_per_sec, FULL_IO),
             gpu: format::percent(m.gpu_percent),
             gpu_heat: heat(m.gpu_percent, FULL_GPU),
             hot: m.cpu_percent >= HOT_CPU,
@@ -285,10 +275,6 @@ impl Trace {
 
     pub fn last(&self) -> f64 {
         self.values.back().copied().unwrap_or(0.0)
-    }
-
-    pub fn max(&self) -> f64 {
-        self.values.iter().copied().fold(0.0, f64::max)
     }
 
     /// SVG path commands in a 200 x 100 box, scaled so `full` is the top edge. Returns the
@@ -445,7 +431,6 @@ mod tests {
         let r = rows(&gs, &HashSet::new(), &CTX);
         assert!((r[1].cpu_heat - 0.2).abs() < 1e-6);
         assert!((r[1].mem_heat - 0.625).abs() < 1e-6);
-        assert_eq!(r[1].disk_heat, 0.0);
     }
 
     #[test]
@@ -524,7 +509,6 @@ mod tests {
         assert!(path.starts_with("M0.0 99.0 "));
         assert!(path.trim_end().ends_with("L200.0 50.0"));
         assert!((last - 50.0).abs() < 1e-6);
-        assert_eq!(t.max(), 50.0);
     }
 
     #[test]

@@ -3,7 +3,7 @@ import { Palette } from "std-widgets.slint";
 // Two looks that share one layout:
 // - Light, "Seismograph": warm paper, graphite ink, crimson red ink.
 // - Dark, "Graphite": deep grey panels, light ink.
-// Both use a colour per measurement (CPU, memory, disk, network, GPU) and a Task Manager
+// Both use a colour per measurement (CPU, memory, GPU) and a Task Manager
 // style amber heat scale behind busy numbers. The app starts in the Windows app theme; the
 // switch in the rail changes it. Text keeps a contrast of 4.5:1 or more on its background.
 export global Theme {
@@ -25,11 +25,9 @@ export global Theme {
     out property <color> red-pressed: dark ? #e85566 : #8f1023;
     out property <color> on-red: dark ? #1c1f22 : #f1efe9;
     // One colour per measurement, for traces, fills and totals: CPU blue, memory violet,
-    // disk green, network orange, GPU teal.
+    // GPU teal.
     out property <color> cpu: dark ? #58a6ff : #1f6feb;
     out property <color> memory: dark ? #bc8cff : #8250df;
-    out property <color> disk: dark ? #3fb950 : #1a7f37;
-    out property <color> network: dark ? #ffa657 : #bc4c00;
     out property <color> gpu: dark ? #39c5cf : #0e7c86;
     // Interaction.
     out property <color> hover: dark ? #ffffff0c : #24231f0b;
@@ -56,7 +54,7 @@ export global Theme {
     }
 
     public pure function metric(kind: int) -> color {
-        return kind == 0 ? cpu : kind == 1 ? memory : kind == 2 ? disk : kind == 3 ? network : gpu;
+        return kind == 0 ? cpu : kind == 1 ? memory : gpu;
     }
 
     // Windows' own UI fonts, so the app ships no font files. Segoe UI's digits all have the
