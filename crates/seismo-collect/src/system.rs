@@ -1,0 +1,107 @@
+//! Whole-machine numbers: CPU times, memory, the Windows folder.
+
+use seismo_core::process::SystemTimes;
+use windows::Win32::Foundation::FILETIME;
+use windows::Win32::System::SystemInformation::{
+    GetSystemWindowsDirectoryW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+};
+use windows::Win32::System::Threading::GetSystemTimes;
+
+use crate::bytes::utf16z;
+
+/// Memory for the whole machine, in bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MemoryStatus {
+    pub total: u64,
+    pub available: u64,
+    /// Committed memory: what programs have asked for, backed by RAM or the page file.
+    pub commit_used: u64,
+    pub commit_limit: u64,
+}
+
+impl MemoryStatus {
+    pub fn used(&self) -> u64 {
+        self.total.saturating_sub(self.available)
+    }
+}
+
+fn filetime(t: FILETIME) -> u64 {
+    (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime)
+}
+
+/// CPU times for the whole machine since boot.
+pub fn system_times() -> windows::core::Result<SystemTimes> {
+    let (mut idle, mut kernel, mut user) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: the three pointers are to live local FILETIME values that outlive the call.
+    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user))? };
+    Ok(SystemTimes {
+        idle: filetime(idle),
+        kernel: filetime(kernel),
+        user: filetime(user),
+    })
+}
+
+pub fn memory_status() -> windows::core::Result<MemoryStatus> {
+    let mut m = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `m` is a live local with dwLength set to its size, as the API requires.
+    unsafe { GlobalMemoryStatusEx(&mut m)? };
+    Ok(MemoryStatus {
+        total: m.ullTotalPhys,
+        available: m.ullAvailPhys,
+        commit_used: m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile),
+        commit_limit: m.ullTotalPageFile,
+    })
+}
+
+/// The Windows folder, for example `C:\Windows`. Falls back to `C:\Windows`.
+pub fn windows_dir() -> String {
+    let mut buf = [0u16; 260];
+    // SAFETY: the slice is a live local buffer; the API writes at most its length.
+    let len = unsafe { GetSystemWindowsDirectoryW(Some(&mut buf)) } as usize;
+    if len == 0 || len >= buf.len() {
+        return r"C:\Windows".to_string();
+    }
+    utf16z(&buf[..len])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_times_count_up() {
+        let a = system_times().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let b = system_times().unwrap();
+        assert!(b.kernel + b.user > a.kernel + a.user);
+        assert!(
+            b.kernel >= b.idle - a.idle,
+            "kernel time includes idle time"
+        );
+    }
+
+    #[test]
+    fn memory_numbers_are_consistent() {
+        let m = memory_status().unwrap();
+        assert!(m.total > 1 << 30, "at least 1 GB of RAM");
+        assert!(m.available <= m.total);
+        assert!(m.commit_used <= m.commit_limit);
+        assert!(m.used() > 0);
+    }
+
+    #[test]
+    fn finds_the_windows_folder() {
+        let dir = windows_dir();
+        assert!(
+            std::path::Path::new(&dir).join("System32").is_dir(),
+            "{dir}"
+        );
+    }
+}
