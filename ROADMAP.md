@@ -4,7 +4,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 
 | Milestone | What it delivers | Status |
 | --- | --- | --- |
-| M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | In progress |
+| M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | Done: [Slint chosen](docs/decisions/0001-ui-toolkit.md), [data sources](docs/data-sources.md), [mockup](design/mockup/index.html) |
 | M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Planned |
 | M2 | Rewind: the history store with retention, the timeline, and automatic events | Planned |
 | M3 | Startup timeline from the event log, and startup entry management | Planned |
