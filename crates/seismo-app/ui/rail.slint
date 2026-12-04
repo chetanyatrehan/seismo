@@ -59,6 +59,8 @@ component NavItem inherits Rectangle {
 export component Rail inherits Rectangle {
     in-out property <Page> page;
     in property <bool> alerts-on;
+    // The light/dark switch was used; the new look is already applied.
+    callback theme-toggled();
 
     width: 196px;
     VerticalLayout {
@@ -80,7 +82,10 @@ export component Rail inherits Rectangle {
             label: Theme.dark ? "Light mode" : "Dark mode";
             key: "";
             active: false;
-            clicked => { Theme.dark = !Theme.dark; }
+            clicked => {
+                Theme.dark = !Theme.dark;
+                root.theme-toggled();
+            }
         }
     }
     // Hairline between the rail and the page.

@@ -5,19 +5,20 @@ import { Theme, Label, Num } from "theme.slint";
 // one of its processes.
 export struct Row {
     id: string,
+    // For an app with several processes the count is part of the title: "Claude (16)".
     title: string,
     subtitle: string,
-    procs: string,
     cpu: string,
     // 0 to 1, for the heat shading behind each number.
     cpu-heat: float,
     memory: string,
     mem-heat: float,
-    io: string,
-    io-heat: float,
+    // Reads and writes per second. Exact disk use per app needs administrator rights.
+    disk: string,
+    disk-heat: float,
     gpu: string,
     gpu-heat: float,
-    // Busy for a while: the number is drawn in red ink.
+    // Busy for a while: the number is drawn bold.
     hot: bool,
     // A section title such as "Apps (3)".
     header: bool,
@@ -35,16 +36,39 @@ export struct Row {
     summary: string,
 }
 
-export enum Column { name, procs, cpu, memory, io, gpu }
+export enum Column { name, cpu, memory, disk, gpu }
 
-// Column widths, shared by the header and the rows. Row heights must match `src/view.rs`.
-global Cols {
-    out property <length> procs: 64px;
-    out property <length> cpu: 96px;
-    out property <length> memory: 108px;
-    out property <length> io: 100px;
-    out property <length> gpu: 78px;
-    out property <length> gap: 2px;
+// Column widths, shared by the header and the rows; the user can drag them wider or
+// narrower. Row heights must match `src/view.rs`.
+export global Cols {
+    in-out property <length> cpu: 84px;
+    in-out property <length> memory: 100px;
+    in-out property <length> disk: 96px;
+    in-out property <length> gpu: 72px;
+    out property <length> min: 56px;
+    out property <length> max: 260px;
+}
+
+// A thin strip on the left edge of a column header. Hovering shows the left-right resize
+// cursor and a line; dragging left makes the column wider, dragging right narrower.
+component ResizeHandle inherits Rectangle {
+    in-out property <length> size;
+    width: 9px;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        width: 2px;
+        background: touch.pressed ? Theme.red : Theme.rule-strong;
+        visible: touch.has-hover || touch.pressed;
+    }
+    touch := TouchArea {
+        mouse-cursor: col-resize;
+        // The handle moves with the column, so every move event is a fresh small delta.
+        moved => {
+            if (self.pressed) {
+                root.size = clamp(root.size + (self.pressed-x - self.mouse-x), Cols.min, Cols.max);
+            }
+        }
+    }
 }
 
 component HeaderCell inherits Rectangle {
@@ -53,22 +77,27 @@ component HeaderCell inherits Rectangle {
     in property <bool> sorted;
     in property <bool> descending;
     in property <bool> right;
+    in property <bool> sortable: true;
+    in property <string> note;
     callback clicked;
 
     accessible-role: button;
-    accessible-label: "Sort by " + root.text + (root.total != "" ? ", total " + root.total : "");
-    accessible-action-default => { root.clicked(); }
-    background: touch.has-hover ? Theme.hover : transparent;
+    accessible-label: (root.sortable ? "Sort by " : "") + root.text + (root.total != "" ? ", total " + root.total : "") + (root.note != "" ? ", " + root.note : "");
+    accessible-action-default => { if root.sortable { root.clicked(); } }
+    background: touch.has-hover && root.sortable ? Theme.hover : transparent;
 
     VerticalLayout {
         padding-right: root.right ? 10px : 0px;
         padding-top: 4px;
         padding-bottom: 5px;
         alignment: end;
-        Num {
+        Text {
             visible: root.total != "";
             text: root.total;
-            font-size: 15px;
+            font-family: Theme.display;
+            font-size: 17px;
+            font-weight: 600;
+            color: Theme.ink;
             horizontal-alignment: root.right ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
         }
         HorizontalLayout {
@@ -82,10 +111,31 @@ component HeaderCell inherits Rectangle {
                 vertical-alignment: center;
                 transform-rotation: root.descending ? 0deg : 180deg;
             }
-            Label { text: root.text; color: root.sorted ? Theme.ink : Theme.ink-2; }
+            Text {
+                text: root.text;
+                font-size: 12px;
+                color: root.sorted ? Theme.ink : Theme.ink-2;
+                vertical-alignment: center;
+            }
         }
     }
-    touch := TouchArea { clicked => { root.clicked(); } }
+    touch := TouchArea {
+        clicked => { if root.sortable { root.clicked(); } }
+    }
+    // A short explanation on hover, for columns that need more than their title.
+    if root.note != "" && touch.has-hover: Rectangle {
+        x: parent.width - self.width;
+        y: parent.height + 4px;
+        width: tip.preferred-width + 16px;
+        height: tip.preferred-height + 10px;
+        background: Theme.ink;
+        border-radius: 4px;
+        tip := Text {
+            text: root.note;
+            color: Theme.paper;
+            font-size: 12px;
+        }
+    }
 }
 
 // A number on its heat shading, like Task Manager's columns.
@@ -184,7 +234,7 @@ component RowView inherits Rectangle {
 
     HorizontalLayout {
         padding-left: root.data.child ? 34px : 10px;
-        spacing: Cols.gap;
+        spacing: 0px;
 
         HorizontalLayout {
             spacing: 6px;
@@ -245,17 +295,12 @@ component RowView inherits Rectangle {
             }
             Rectangle { horizontal-stretch: 1; }
         }
-        Num {
-            text: root.data.procs;
-            width: Cols.procs - 10px;
-            horizontal-alignment: right;
-            color: root.data.child ? Theme.ink-2 : Theme.ink;
-        }
-        Rectangle { width: 10px; }
         HeatCell { width: Cols.cpu; text: root.data.cpu; heat: root.data.cpu-heat; hot: root.data.hot; dim: root.data.child; }
         HeatCell { width: Cols.memory; text: root.data.memory; heat: root.data.mem-heat; dim: root.data.child; }
-        HeatCell { width: Cols.io; text: root.data.io; heat: root.data.io-heat; dim: root.data.child; }
+        HeatCell { width: Cols.disk; text: root.data.disk; heat: root.data.disk-heat; dim: root.data.child; }
         HeatCell { width: Cols.gpu; text: root.data.gpu; heat: root.data.gpu-heat; dim: root.data.child; }
+        // Room for the list's scroll bar, so the last column is not covered by it.
+        Rectangle { width: 12px; }
     }
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
 }
@@ -268,7 +313,7 @@ export component AppTable inherits Rectangle {
     // Whole-machine totals shown above the columns, like "21%".
     in property <string> cpu-total;
     in property <string> mem-total;
-    in property <string> io-total;
+    in property <string> disk-total;
     in property <string> gpu-total;
     callback sort(Column);
     callback select(string);
@@ -288,20 +333,34 @@ export component AppTable inherits Rectangle {
     border-width: 1px;
     border-color: Theme.rule-strong;
     border-radius: 4px;
-    clip: true;
 
     VerticalLayout {
         padding: 1px;
+        // Above the list so the hover notes can overlap the first rows.
+        z: 1;
         HorizontalLayout {
-            height: 46px;
+            height: 52px;
             padding-left: 34px;
-            spacing: Cols.gap;
-            HeaderCell { text: "NAME"; horizontal-stretch: 1; sorted: root.sort-column == Column.name; descending: root.sort-descending; clicked => { root.sort(Column.name); } }
-            HeaderCell { text: "PROCS"; right: true; width: Cols.procs; sorted: root.sort-column == Column.procs; descending: root.sort-descending; clicked => { root.sort(Column.procs); } }
-            HeaderCell { text: "CPU"; total: root.cpu-total; right: true; width: Cols.cpu; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
-            HeaderCell { text: "MEMORY"; total: root.mem-total; right: true; width: Cols.memory; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
-            HeaderCell { text: "I/O"; total: root.io-total; right: true; width: Cols.io; sorted: root.sort-column == Column.io; descending: root.sort-descending; clicked => { root.sort(Column.io); } }
-            HeaderCell { text: "GPU"; total: root.gpu-total; right: true; width: Cols.gpu; sorted: root.sort-column == Column.gpu; descending: root.sort-descending; clicked => { root.sort(Column.gpu); } }
+            spacing: 0px;
+            HeaderCell { text: "Name"; horizontal-stretch: 1; sorted: root.sort-column == Column.name; descending: root.sort-descending; clicked => { root.sort(Column.name); } }
+            ResizeHandle { size <=> Cols.cpu; }
+            HeaderCell { text: "CPU"; total: root.cpu-total; right: true; width: Cols.cpu - 9px; sorted: root.sort-column == Column.cpu; descending: root.sort-descending; clicked => { root.sort(Column.cpu); } }
+            ResizeHandle { size <=> Cols.memory; }
+            HeaderCell { text: "Memory"; total: root.mem-total; right: true; width: Cols.memory - 9px; sorted: root.sort-column == Column.memory; descending: root.sort-descending; clicked => { root.sort(Column.memory); } }
+            ResizeHandle { size <=> Cols.disk; }
+            HeaderCell {
+                text: "Disk";
+                total: root.disk-total;
+                note: "Total: time the disk was busy. Per app: reads and writes per second.";
+                right: true;
+                width: Cols.disk - 9px;
+                sorted: root.sort-column == Column.disk;
+                descending: root.sort-descending;
+                clicked => { root.sort(Column.disk); }
+            }
+            ResizeHandle { size <=> Cols.gpu; }
+            HeaderCell { text: "GPU"; total: root.gpu-total; right: true; width: Cols.gpu - 9px; sorted: root.sort-column == Column.gpu; descending: root.sort-descending; clicked => { root.sort(Column.gpu); } }
+            Rectangle { width: 12px; }
         }
         Rectangle { height: 1px; background: Theme.rule-strong; }
         apps-list := ListView {

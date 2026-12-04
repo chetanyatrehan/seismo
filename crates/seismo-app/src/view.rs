@@ -25,13 +25,13 @@ pub struct RowModel {
     pub id: String,
     pub title: String,
     pub subtitle: String,
-    pub procs: String,
     pub cpu: String,
     pub cpu_heat: f32,
     pub memory: String,
     pub mem_heat: f32,
-    pub io: String,
-    pub io_heat: f32,
+    /// Reads and writes per second.
+    pub disk: String,
+    pub disk_heat: f32,
     pub gpu: String,
     pub gpu_heat: f32,
     pub hot: bool,
@@ -55,13 +55,12 @@ impl RowModel {
             id: format!("section:{}", section.title()),
             title: format!("{} ({count})", section.title()),
             subtitle: String::new(),
-            procs: String::new(),
             cpu: String::new(),
             cpu_heat: 0.0,
             memory: String::new(),
             mem_heat: 0.0,
-            io: String::new(),
-            io_heat: 0.0,
+            disk: String::new(),
+            disk_heat: 0.0,
             gpu: String::new(),
             gpu_heat: 0.0,
             hot: false,
@@ -136,15 +135,18 @@ fn push_group(
     let procs = g.members.len();
     out.push(RowModel {
         id: g.id.clone(),
-        title: g.title.clone(),
+        title: if procs > 1 {
+            format!("{} ({procs})", g.title)
+        } else {
+            g.title.clone()
+        },
         subtitle: g.subtitle.clone().unwrap_or_default(),
-        procs: procs.to_string(),
         cpu: format::percent(g.cpu_percent),
         cpu_heat: heat(g.cpu_percent, FULL_CPU),
         memory: format::memory(g.memory),
         mem_heat: heat(g.memory as f64, mem_full),
-        io: format::rate(g.io_per_sec),
-        io_heat: heat(g.io_per_sec, FULL_IO),
+        disk: format::rate(g.io_per_sec),
+        disk_heat: heat(g.io_per_sec, FULL_IO),
         gpu: format::percent(g.gpu_percent),
         gpu_heat: heat(g.gpu_percent, FULL_GPU),
         hot: g.cpu_percent >= HOT_CPU,
@@ -174,13 +176,12 @@ fn push_group(
             id: process_id(m),
             title: format!("{} · PID {}", m.name, m.key.pid),
             subtitle: String::new(),
-            procs: String::new(),
             cpu: format::percent(m.cpu_percent),
             cpu_heat: heat(m.cpu_percent, FULL_CPU),
             memory: format::memory(m.memory),
             mem_heat: heat(m.memory as f64, mem_full),
-            io: format::rate(m.io_per_sec),
-            io_heat: heat(m.io_per_sec, FULL_IO),
+            disk: format::rate(m.io_per_sec),
+            disk_heat: heat(m.io_per_sec, FULL_IO),
             gpu: format::percent(m.gpu_percent),
             gpu_heat: heat(m.gpu_percent, FULL_GPU),
             hot: m.cpu_percent >= HOT_CPU,
@@ -428,6 +429,10 @@ mod tests {
 
         let open = rows(&gs, &HashSet::from(["app:chrome.exe".to_string()]), &CTX);
         assert_eq!(open.len(), 4);
+        assert_eq!(
+            open[1].title, "Google Chrome (2)",
+            "the process count is part of the title"
+        );
         assert!(open[2].child && open[2].title == "chrome.exe · PID 10");
         assert!(open[2].has_path);
     }
@@ -440,7 +445,7 @@ mod tests {
         let r = rows(&gs, &HashSet::new(), &CTX);
         assert!((r[1].cpu_heat - 0.2).abs() < 1e-6);
         assert!((r[1].mem_heat - 0.625).abs() < 1e-6);
-        assert_eq!(r[1].io_heat, 0.0);
+        assert_eq!(r[1].disk_heat, 0.0);
     }
 
     #[test]

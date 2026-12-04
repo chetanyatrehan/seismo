@@ -2,7 +2,7 @@ import { Theme, Label, Num } from "theme.slint";
 import { Strip } from "strip.slint";
 import { Rail, Page } from "rail.slint";
 import { AppTable, Row, Column } from "table.slint";
-import { Btn, ConfirmDialog } from "controls.slint";
+import { Btn, ConfirmDialog, Switch, Choice } from "controls.slint";
 
 export { Row, Column, Page, Theme }
 
@@ -124,8 +124,14 @@ export component MainWindow inherits Window {
     // Totals above the table's columns.
     in property <string> cpu-total;
     in property <string> mem-total;
-    in property <string> io-total;
+    in property <string> disk-total;
     in property <string> gpu-total;
+
+    // Settings. The graphs above the table can be turned off; the theme is "system",
+    // "light" or "dark".
+    in-out property <bool> show-graphs: true;
+    in-out property <string> theme-choice: "system";
+    callback settings-changed();
 
     // The details pane for the selected app or process.
     in-out property <bool> details-visible;
@@ -215,7 +221,13 @@ export component MainWindow inherits Window {
         VerticalLayout {
             HorizontalLayout {
                 vertical-stretch: 1;
-                Rail { page <=> root.page; }
+                Rail {
+                    page <=> root.page;
+                    theme-toggled => {
+                        root.theme-choice = Theme.dark ? "dark" : "light";
+                        root.settings-changed();
+                    }
+                }
 
                 // The pages share this area; only the current one is shown. A plain container
                 // (not a layout), so hidden pages take no space.
@@ -250,7 +262,7 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    Rectangle {
+                    if root.show-graphs: Rectangle {
                         height: 146px;
                         background: Theme.sheet;
                         border-width: 1px;
@@ -286,7 +298,7 @@ export component MainWindow inherits Window {
                         menu(id, action) => { root.menu(id, action); }
                         cpu-total: root.cpu-total;
                         mem-total: root.mem-total;
-                        io-total: root.io-total;
+                        disk-total: root.disk-total;
                         gpu-total: root.gpu-total;
                     }
 
@@ -338,7 +350,58 @@ export component MainWindow inherits Window {
                 if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
                 if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
                 if root.page == Page.alerts: Placeholder { width: parent.width; height: parent.height; title: "Alerts"; text: "Quiet notifications when an app uses a resource for a long time. Off by default. Coming in milestone 4."; }
-                if root.page == Page.settings: Placeholder { width: parent.width; height: parent.height; title: "Settings"; text: "Coming later."; }
+                if root.page == Page.settings: VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    padding: 20px;
+                    spacing: 14px;
+                    alignment: start;
+                    Text { text: "Settings"; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; }
+                    Rectangle {
+                        background: Theme.sheet;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        border-radius: 4px;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Graphs above the table"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "CPU, memory, disk, network and GPU over the last minute. Turn them off to give the table more room; the totals stay in the column headers."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Switch {
+                                    on: root.show-graphs;
+                                    label: "Graphs above the table";
+                                    toggled(on) => {
+                                        root.show-graphs = on;
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Theme"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "Light is the paper look, dark the graphite look. System follows the Windows app theme."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Choice {
+                                    options: ["System", "Light", "Dark"];
+                                    selected: root.theme-choice == "light" ? 1 : root.theme-choice == "dark" ? 2 : 0;
+                                    chosen(i) => {
+                                        root.theme-choice = i == 1 ? "light" : i == 2 ? "dark" : "system";
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text { text: "Settings are saved in %APPDATA%\\Seismo\\settings.ini."; font-size: 12px; color: Theme.ink-2; }
+                }
                 }
             }
 

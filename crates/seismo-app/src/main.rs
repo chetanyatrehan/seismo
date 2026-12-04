@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod end_task;
+mod settings;
 mod view;
 
 use std::cell::RefCell;
@@ -29,6 +30,7 @@ use seismo_core::process::{ProcessKey, Snapshot};
 use seismo_core::rate::{process_rates, system_cpu_percent};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use settings::{Settings, ThemeChoice};
 use view::{Context, RowModel, Trace};
 
 /// Rust code generated from `ui/*.slint` by `build.rs`. It is not written by hand, so the
@@ -52,7 +54,6 @@ struct State {
     memory: MemoryStatus,
     cpu: Trace,
     mem: Trace,
-    io: Trace,
     disk: Trace,
     net: Trace,
     gpu: Trace,
@@ -91,7 +92,6 @@ impl State {
             memory: MemoryStatus::default(),
             cpu: Trace::default(),
             mem: Trace::default(),
-            io: Trace::default(),
             disk: Trace::default(),
             net: Trace::default(),
             gpu: Trace::default(),
@@ -122,12 +122,6 @@ impl State {
         if let Some(current) = &self.current {
             self.cpu
                 .push(system_cpu_percent(current.system, snapshot.system));
-            let rates = process_rates(current, &snapshot);
-            let io: f64 = rates
-                .values()
-                .map(|r| r.io_read_per_sec + r.io_write_per_sec + r.io_other_per_sec)
-                .sum();
-            self.io.push(io);
         }
         let d = &snapshot.devices;
         self.disk.push(d.disk_active_percent);
@@ -261,11 +255,11 @@ impl State {
         ui.set_clock(local_clock().into());
         ui.set_cpu_total(format!("{:.0}%", self.cpu.last()).into());
         ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
-        ui.set_io_total(format::rate(self.io.last()).into());
+        ui.set_disk_total(format!("{:.0}%", self.disk.last()).into());
         ui.set_gpu_total(format!("{:.0}%", self.gpu.last()).into());
         let left = match &self.message {
             Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
-            _ => "I/O: each app's reads and writes to files, network and devices. Exact disk and network per app need administrator rights.".to_string(),
+            _ => "Disk per app: reads and writes per second. The disk total is the time the disk was busy.".to_string(),
         };
         ui.set_status_left(left.into());
         ui.set_status_right(
@@ -640,17 +634,16 @@ fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
         id: r.id.into(),
         title: r.title.into(),
         subtitle: r.subtitle.into(),
-        procs: r.procs.into(),
         cpu: r.cpu.into(),
         cpu_heat: r.cpu_heat,
         mem_heat: r.mem_heat,
-        io_heat: r.io_heat,
+        disk: r.disk.into(),
+        disk_heat: r.disk_heat,
         gpu: r.gpu.into(),
         gpu_heat: r.gpu_heat,
         header: r.header,
         has_path: r.has_path,
         memory: r.memory.into(),
-        io: r.io.into(),
         hot: r.hot,
         child: r.child,
         expandable: r.expandable,
@@ -662,11 +655,11 @@ fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
 
 fn column_of(by: SortBy) -> Column {
     match by {
-        SortBy::Name => Column::Name,
-        SortBy::Processes => Column::Procs,
+        // The table has no process-count column; the count is part of the name.
+        SortBy::Name | SortBy::Processes => Column::Name,
         SortBy::Cpu => Column::Cpu,
         SortBy::Memory => Column::Memory,
-        SortBy::Io => Column::Io,
+        SortBy::Io => Column::Disk,
         SortBy::Gpu => Column::Gpu,
     }
 }
@@ -674,12 +667,29 @@ fn column_of(by: SortBy) -> Column {
 fn sort_of(column: Column) -> SortBy {
     match column {
         Column::Name => SortBy::Name,
-        Column::Procs => SortBy::Processes,
         Column::Cpu => SortBy::Cpu,
         Column::Memory => SortBy::Memory,
-        Column::Io => SortBy::Io,
+        Column::Disk => SortBy::Io,
         Column::Gpu => SortBy::Gpu,
     }
+}
+
+/// Shows the chosen look. "System" asks Windows whether apps should be dark.
+fn apply_theme(ui: &MainWindow, choice: ThemeChoice) {
+    let dark = match choice {
+        ThemeChoice::Light => false,
+        ThemeChoice::Dark => true,
+        ThemeChoice::System => seismo_collect::system::apps_use_dark_theme().unwrap_or(false),
+    };
+    ui.global::<Theme>().set_dark(dark);
+    ui.set_theme_choice(
+        match choice {
+            ThemeChoice::System => "system",
+            ThemeChoice::Light => "light",
+            ThemeChoice::Dark => "dark",
+        }
+        .into(),
+    );
 }
 
 /// Writes start-up milestones, in ms since the process was created, to the file named by
@@ -703,12 +713,32 @@ fn main() -> Result<(), slint::PlatformError> {
     startup_mark("main started");
     let ui = MainWindow::new()?;
     startup_mark("window created");
-    // SEISMO_THEME=light or dark picks the starting look; otherwise it follows Windows.
-    match std::env::var("SEISMO_THEME").as_deref() {
-        Ok("light") => ui.global::<Theme>().set_dark(false),
-        Ok("dark") => ui.global::<Theme>().set_dark(true),
-        _ => {}
-    }
+    // Saved settings. SEISMO_THEME=light or dark overrides the saved theme for this run.
+    let saved = Settings::load();
+    ui.set_show_graphs(saved.show_graphs);
+    let theme = match std::env::var("SEISMO_THEME").as_deref() {
+        Ok("light") => ThemeChoice::Light,
+        Ok("dark") => ThemeChoice::Dark,
+        _ => saved.theme,
+    };
+    apply_theme(&ui, theme);
+
+    let weak = ui.as_weak();
+    ui.on_settings_changed(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let theme = match ui.get_theme_choice().as_str() {
+            "light" => ThemeChoice::Light,
+            "dark" => ThemeChoice::Dark,
+            _ => ThemeChoice::System,
+        };
+        apply_theme(&ui, theme);
+        Settings {
+            show_graphs: ui.get_show_graphs(),
+            theme,
+        }
+        .save();
+    });
+
     let state = Rc::new(RefCell::new(State::new()));
     {
         let s = state.borrow();
