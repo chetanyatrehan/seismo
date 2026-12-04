@@ -1,37 +1,59 @@
 import { Theme, Label, Num } from "theme.slint";
 
 // One seismograph strip: a label, the current value, a detail line, and the last 60
-// seconds drawn as a thin trace on ruled paper, with a red pen at the live end.
+// seconds drawn as a trace on ruled paper in the measurement's colour, with a light fill
+// under it and a pen dot at the live end.
 export component Strip inherits Rectangle {
     in property <string> label;
     in property <string> value;
     in property <string> unit;
     in property <string> detail;
+    // 0 = CPU, 1 = memory, 2 = I/O: picks the colour.
+    in property <int> metric;
     // SVG path commands in a 200 x 100 view box; y grows downwards.
     in property <string> trace;
     // Height of the live end, 0 (bottom) to 100 (top).
     in property <float> pen;
 
+    property <color> ink: Theme.metric(root.metric);
+
     accessible-role: text;
-    accessible-label: label + " " + value + " " + unit + ", " + detail;
+    accessible-label: root.label + " " + root.value + " " + root.unit + ", " + root.detail;
 
     VerticalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        padding-top: 9px;
-        padding-bottom: 9px;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
         spacing: 1px;
 
-        Label { text: root.label; }
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 2px;
+                background: root.ink;
+            }
+            Label { text: root.label; horizontal-stretch: 1; }
+        }
         HorizontalLayout {
             alignment: start;
             spacing: 5px;
-            Num { text: root.value; font-size: 22px; }
+            Text {
+                text: root.value;
+                font-family: Theme.display;
+                font-size: 26px;
+                font-weight: 600;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
             Num { text: root.unit; font-size: 12px; color: Theme.ink-2; vertical-alignment: bottom; }
         }
-        Num { text: root.detail; font-size: 11px; color: Theme.ink-2; overflow: elide; }
+        Num { text: root.detail; font-size: 11.5px; color: Theme.ink-2; overflow: elide; }
 
-        graph := Rectangle {
+        Rectangle {
             height: 52px;
             clip: true;
             for i in 13: Rectangle {
@@ -44,6 +66,17 @@ export component Strip inherits Rectangle {
                 height: 1px;
                 background: Math.mod(i, 2) == 0 ? Theme.rule : Theme.rule-fine;
             }
+            // The area under the trace.
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 200;
+                viewbox-height: 100;
+                fit: fill;
+                commands: root.trace + " L200 100 L0 100 Z";
+                fill: root.ink.with-alpha(Theme.dark ? 0.22 : 0.16);
+                stroke-width: 0px;
+            }
             Path {
                 width: 100%;
                 height: 100%;
@@ -51,16 +84,16 @@ export component Strip inherits Rectangle {
                 viewbox-height: 100;
                 fit: fill;
                 commands: root.trace;
-                stroke: Theme.ink;
-                stroke-width: 1.25px;
+                stroke: root.ink;
+                stroke-width: 1.5px;
             }
             Rectangle {
-                x: parent.width - 4px;
-                y: (100 - clamp(root.pen, 0, 100)) / 100 * (parent.height - 4px) - 0.5px;
-                width: 5px;
-                height: 5px;
-                border-radius: 2.5px;
-                background: Theme.red;
+                x: parent.width - 5px;
+                y: (100 - clamp(root.pen, 0, 100)) / 100 * (parent.height - 4px) - 1px;
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.ink;
             }
         }
     }

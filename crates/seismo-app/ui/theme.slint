@@ -1,44 +1,63 @@
 import { Palette } from "std-widgets.slint";
 
-// The "instrument" palette: neutral greys like a measuring device, graphite ink, and one
-// crimson accent for events, the live pen, the selection mark and load. Light and dark follow
-// the Windows app theme. Text colours have a contrast of 4.5:1 or more on their backgrounds.
+// Two looks that share one layout:
+// - Light, "Seismograph": warm paper, graphite ink, crimson red ink.
+// - Dark, "Graphite": deep grey panels, light ink.
+// Both use a colour per measurement (CPU blue, memory violet, I/O green) and a Task Manager
+// style amber heat scale behind busy numbers. The app starts in the Windows app theme; the
+// switch in the rail changes it. Text keeps a contrast of 4.5:1 or more on its background.
 export global Theme {
-    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
 
     // Window background and raised panels.
-    out property <color> paper: dark ? #1c1f22 : #eceeef;
-    out property <color> sheet: dark ? #24282c : #f7f8f8;
+    out property <color> paper: dark ? #1c1f22 : #e9e6df;
+    out property <color> sheet: dark ? #24282c : #f1efe9;
     // Text: primary, secondary, tertiary.
-    out property <color> ink: dark ? #e7eaec : #1b1e21;
-    out property <color> ink-2: dark ? #a9b1b8 : #4e555b;
-    out property <color> ink-3: dark ? #8f989f : #5f676e;
+    out property <color> ink: dark ? #e7eaec : #24231f;
+    out property <color> ink-2: dark ? #a9b1b8 : #57544c;
+    out property <color> ink-3: dark ? #8f989f : #68645c;
     // Ruled lines: fine grid, normal, and borders.
-    out property <color> rule-fine: dark ? #2c3135 : #e4e7e9;
-    out property <color> rule: dark ? #363c41 : #d4d9dc;
-    out property <color> rule-strong: dark ? #4c545a : #b3bbc0;
-    // The red ink, and text drawn on it.
-    out property <color> red: dark ? #ff6b7c : #b81d34;
-    out property <color> red-pressed: dark ? #e85566 : #941428;
-    out property <color> on-red: dark ? #1c1f22 : #f7f8f8;
+    out property <color> rule-fine: dark ? #2c3135 : #dedad2;
+    out property <color> rule: dark ? #363c41 : #d0cbc1;
+    out property <color> rule-strong: dark ? #4c545a : #b3ac9f;
+    // The red ink: danger, the live pen, the selection mark.
+    out property <color> red: dark ? #ff6b7c : #b0172d;
+    out property <color> red-pressed: dark ? #e85566 : #8f1023;
+    out property <color> on-red: dark ? #1c1f22 : #f1efe9;
+    // One colour per measurement, for traces, fills and totals.
+    out property <color> cpu: dark ? #58a6ff : #1f6feb;
+    out property <color> memory: dark ? #bc8cff : #8250df;
+    out property <color> io: dark ? #3fb950 : #1a7f37;
     // Interaction.
-    out property <color> hover: dark ? #ffffff0c : #1b1e210b;
-    out property <color> selection: dark ? #363c42 : #dde2e6;
-    out property <color> text-selection: dark ? #ff6b7c55 : #b81d3433;
-    out property <color> scrim: dark ? #00000080 : #1b1e2140;
-    out property <color> shadow: dark ? #00000080 : #1b1e2130;
+    out property <color> hover: dark ? #ffffff0c : #24231f0b;
+    out property <color> selection: dark ? #34404d : #dcd5c4;
+    out property <color> text-selection: dark ? #58a6ff55 : #1f6feb33;
+    out property <color> scrim: dark ? #00000080 : #24231f40;
+    out property <color> shadow: dark ? #00000080 : #24231f30;
 
-    // Load shading for numbers, like a heat map: 0 to 1 becomes a light to strong tint.
+    // The heat scale: idle, light, medium and heavy load.
+    out property <color> heat-base: dark ? #26292a : #ece4cc;
+    out property <color> heat-low: dark ? #3a331d : #f3e2a6;
+    out property <color> heat-mid: dark ? #6a5220 : #f4c95a;
+    out property <color> heat-high: dark ? #8e4a1c : #ef8f3c;
+
+    // 0 to 1 becomes the heat colour behind a number, like Task Manager's columns.
     public pure function heat(load: float) -> color {
         if (load <= 0.005) {
-            return transparent;
+            return heat-base;
         }
-        return dark
-            ? #ff6b7c.with-alpha(0.06 + clamp(load, 0, 1) * 0.34)
-            : #b81d34.with-alpha(0.04 + clamp(load, 0, 1) * 0.26);
+        if (load < 0.5) {
+            return heat-low.mix(heat-mid, 1 - load * 2);
+        }
+        return heat-mid.mix(heat-high, 1 - (clamp(load, 0, 1) - 0.5) * 2);
     }
 
-    // Fonts installed with every copy of Windows, so the app ships no font files.
+    public pure function metric(kind: int) -> color {
+        return kind == 0 ? cpu : kind == 1 ? memory : io;
+    }
+
+    // Windows' own UI fonts, so the app ships no font files. Segoe UI's digits all have the
+    // same width, so numbers line up in columns.
     out property <string> ui: "Segoe UI Variable Text";
     out property <string> display: "Segoe UI Variable Display";
     out property <string> mono: "Consolas";
@@ -53,10 +72,10 @@ export component Label inherits Text {
     vertical-alignment: center;
 }
 
-// Numbers and times: monospaced so columns line up.
+// Numbers: Segoe UI with equal-width digits, like Task Manager.
 export component Num inherits Text {
-    font-family: Theme.mono;
-    font-size: 12.5px;
+    font-family: Theme.ui;
+    font-size: 13px;
     color: Theme.ink;
     vertical-alignment: center;
 }

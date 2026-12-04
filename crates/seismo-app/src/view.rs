@@ -39,6 +39,10 @@ pub struct RowModel {
     pub expanded: bool,
     pub protected: bool,
     pub has_path: bool,
+    /// The exe whose icon the row shows, if known.
+    pub icon_path: Option<String>,
+    /// A Windows service host, shown with a gear when it has no icon.
+    pub service: bool,
     pub summary: String,
 }
 
@@ -62,6 +66,8 @@ impl RowModel {
             expanded: false,
             protected: false,
             has_path: false,
+            icon_path: None,
+            service: false,
             summary: format!("{}, {count} rows", section.title()),
         }
     }
@@ -141,6 +147,8 @@ fn push_group(
         expanded: is_expanded,
         protected,
         has_path: g.members.iter().any(|m| m.path.is_some()),
+        icon_path: g.members.iter().find_map(|m| m.path.clone()),
+        service: g.image_name.eq_ignore_ascii_case("svchost.exe"),
         summary: format!(
             "{}, {} {}, CPU {}, memory {}{}",
             g.title,
@@ -173,6 +181,8 @@ fn push_group(
             expanded: false,
             protected: is_blocked(m, ctx),
             has_path: m.path.is_some(),
+            icon_path: m.path.clone(),
+            service: m.name.eq_ignore_ascii_case("svchost.exe"),
             summary: format!(
                 "Process {}, ID {}, CPU {}, memory {}",
                 m.name,

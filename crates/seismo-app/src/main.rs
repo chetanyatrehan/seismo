@@ -11,13 +11,14 @@ mod end_task;
 mod view;
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use seismo_collect::Collector;
 use seismo_collect::actions::{EndError, end_process};
 use seismo_collect::details::{command_line, exe_path};
+use seismo_collect::icons::exe_icon;
 use seismo_collect::priority::{Priority, priority_label, set_priority};
 use seismo_collect::shell::{copy_text, open_file_location};
 use seismo_collect::system::{MemoryStatus, local_clock, local_datetime, memory_status};
@@ -41,7 +42,7 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{Column, Field, MainWindow, Row, StripData};
+use ui::{Column, Field, MainWindow, Row, StripData, Theme};
 
 /// Everything the live view remembers between samples.
 struct State {
@@ -64,11 +65,16 @@ struct State {
     /// Position of every row as last shown, for keyboard movement.
     layout: Vec<view::Slot>,
     details: Rc<VecModel<Field>>,
+    /// App icons by lowercase exe path; `None` when the exe has no icon.
+    icons: HashMap<String, Option<slint::Image>>,
     /// What the open confirmation would end: a name and the processes, in order.
     pending: Option<(String, Vec<ProcessKey>)>,
     /// A message for the status bar, with the time it was set.
     message: Option<(String, Instant)>,
 }
+
+/// How many new app icons are read per update; the rest follow in the next seconds.
+const ICONS_PER_UPDATE: usize = 24;
 
 /// How long a result message stays in the status bar.
 const MESSAGE_FOR: Duration = Duration::from_secs(8);
@@ -93,6 +99,7 @@ impl State {
             groups: Vec::new(),
             layout: Vec::new(),
             details: Rc::new(VecModel::default()),
+            icons: HashMap::new(),
             pending: None,
             message: None,
         }
@@ -148,8 +155,19 @@ impl State {
         };
         let models = view::rows(&groups, &self.expanded, &ctx);
         self.layout = view::layout(&models);
-        self.rows
-            .set_vec(models.into_iter().map(to_slint_row).collect::<Vec<Row>>());
+        // Icons are read from the exes a few at a time, so no single update takes long.
+        let mut budget = ICONS_PER_UPDATE;
+        let rows: Vec<Row> = models
+            .into_iter()
+            .map(|r| {
+                let icon = r
+                    .icon_path
+                    .as_deref()
+                    .and_then(|p| cached_icon(&mut self.icons, p, &mut budget));
+                to_slint_row(r, icon)
+            })
+            .collect();
+        self.rows.set_vec(rows);
 
         let (cpu_path, cpu_pen) = self.cpu.path(100.0);
         let (mem_path, mem_pen) = self.mem.path(100.0);
@@ -525,6 +543,12 @@ fn strip(
         detail: detail.into(),
         trace: trace.into(),
         pen,
+        // Picks the strip's colour: CPU blue, memory violet, I/O green.
+        metric: match label {
+            "CPU" => 0,
+            "MEMORY" => 1,
+            _ => 2,
+        },
     }
 }
 
@@ -536,8 +560,36 @@ fn split_unit(text: &str) -> (String, String) {
     }
 }
 
-fn to_slint_row(r: RowModel) -> Row {
+/// The icon for an exe, read once and cached by lowercase path. Reading counts against
+/// `budget`; when it is used up, the row shows the default glyph until a later update.
+fn cached_icon(
+    icons: &mut HashMap<String, Option<slint::Image>>,
+    path: &str,
+    budget: &mut usize,
+) -> Option<slint::Image> {
+    let key = path.to_lowercase();
+    if let Some(cached) = icons.get(&key) {
+        return cached.clone();
+    }
+    if *budget == 0 {
+        return None;
+    }
+    *budget -= 1;
+    let image = exe_icon(path).map(|px| {
+        let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+            &px.rgba, px.width, px.height,
+        );
+        slint::Image::from_rgba8(buffer)
+    });
+    icons.insert(key, image.clone());
+    image
+}
+
+fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
     Row {
+        has_icon: icon.is_some(),
+        icon: icon.unwrap_or_default(),
+        service: r.service,
         id: r.id.into(),
         title: r.title.into(),
         subtitle: r.subtitle.into(),
@@ -600,6 +652,12 @@ fn main() -> Result<(), slint::PlatformError> {
     startup_mark("main started");
     let ui = MainWindow::new()?;
     startup_mark("window created");
+    // SEISMO_THEME=light or dark picks the starting look; otherwise it follows Windows.
+    match std::env::var("SEISMO_THEME").as_deref() {
+        Ok("light") => ui.global::<Theme>().set_dark(false),
+        Ok("dark") => ui.global::<Theme>().set_dark(true),
+        _ => {}
+    }
     let state = Rc::new(RefCell::new(State::new()));
     {
         let s = state.borrow();

@@ -74,6 +74,14 @@ export component Rail inherits Rectangle {
         Rectangle { height: 1px; background: Theme.rule; }
         NavItem { icon: @image-url("icons/bell.svg"); label: "Alerts"; key: root.alerts-on ? "on" : "off"; active: root.page == Page.alerts; clicked => { root.page = Page.alerts; } }
         NavItem { icon: @image-url("icons/settings.svg"); label: "Settings"; key: ""; active: root.page == Page.settings; clicked => { root.page = Page.settings; } }
+        // Light (paper) or dark (graphite) look; starts with the Windows app theme.
+        NavItem {
+            icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+            label: Theme.dark ? "Light mode" : "Dark mode";
+            key: "";
+            active: false;
+            clicked => { Theme.dark = !Theme.dark; }
+        }
     }
     // Hairline between the rail and the page.
     Rectangle { x: parent.width - 1px; width: 1px; background: Theme.rule; }

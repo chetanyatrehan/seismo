@@ -4,7 +4,7 @@ import { Rail, Page } from "rail.slint";
 import { AppTable, Row, Column } from "table.slint";
 import { Btn, ConfirmDialog } from "controls.slint";
 
-export { Row, Column, Page }
+export { Row, Column, Page, Theme }
 
 // One labelled value in the details pane.
 export struct Field {
@@ -19,6 +19,8 @@ export struct StripData {
     detail: string,
     trace: string,
     pen: float,
+    // 0 = CPU, 1 = memory, 2 = I/O.
+    metric: int,
 }
 
 component FilterBox inherits Rectangle {
@@ -248,7 +250,7 @@ export component MainWindow inherits Window {
                     }
 
                     Rectangle {
-                        height: 128px;
+                        height: 146px;
                         background: Theme.sheet;
                         border-width: 1px;
                         border-color: Theme.rule-strong;
@@ -265,6 +267,7 @@ export component MainWindow inherits Window {
                                     detail: s.detail;
                                     trace: s.trace;
                                     pen: s.pen;
+                                    metric: s.metric;
                                 }
                             }
                         }

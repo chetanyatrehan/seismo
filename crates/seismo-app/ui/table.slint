@@ -24,6 +24,11 @@ export struct Row {
     expanded: bool,
     protected: bool,
     has-path: bool,
+    // The app's own icon, read from its exe; when it has none, a default glyph is drawn.
+    icon: image,
+    has-icon: bool,
+    // A Windows service host: drawn with the gear glyph when it has no icon.
+    service: bool,
     // Read aloud by screen readers.
     summary: string,
 }
@@ -92,7 +97,8 @@ component HeatCell inherits Rectangle {
         width: parent.width - 10px;
         text: root.text;
         horizontal-alignment: right;
-        color: root.hot ? Theme.red : root.dim ? Theme.ink-2 : Theme.ink;
+        // Busy numbers are bold; the heat colour behind them carries the warning.
+        color: root.dim ? Theme.ink-2 : Theme.ink;
         font-weight: root.hot ? 700 : 400;
     }
 }
@@ -174,7 +180,7 @@ component RowView inherits Rectangle {
     Rectangle { x: 0; width: 3px; background: Theme.red; visible: root.selected; }
 
     HorizontalLayout {
-        padding-left: root.data.child ? 50px : 10px;
+        padding-left: root.data.child ? 34px : 10px;
         spacing: Cols.gap;
 
         HorizontalLayout {
@@ -191,6 +197,24 @@ component RowView inherits Rectangle {
                     colorize: Theme.ink-2;
                 }
                 TouchArea { enabled: root.data.expandable; clicked => { root.toggle(); } }
+            }
+            // The app's icon, or a default glyph: a gear for services, a window for the rest.
+            Rectangle {
+                width: 16px;
+                Image {
+                    visible: root.data.has-icon;
+                    source: root.data.icon;
+                    width: 16px;
+                    height: 16px;
+                    image-rendering: smooth;
+                }
+                Image {
+                    visible: !root.data.has-icon;
+                    source: root.data.service ? @image-url("icons/settings.svg") : @image-url("icons/browser.svg");
+                    width: 16px;
+                    height: 16px;
+                    colorize: Theme.ink-3;
+                }
             }
             Text {
                 text: root.data.title;
