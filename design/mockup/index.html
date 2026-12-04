@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seismo, static mockup v1</title>
+<style>
+  :root {
+    --desk: #d8d5cd;
+    --paper: #e9e6df;
+    --sheet: #f1efe9;
+    --ink: #24231f;
+    --ink-2: #57544c;
+    --ink-3: #68645c;
+    --rule-fine: rgba(58, 52, 40, 0.07);
+    --rule: rgba(58, 52, 40, 0.14);
+    --rule-strong: rgba(58, 52, 40, 0.30);
+    --red: #b0172d;
+    --red-wash: rgba(176, 23, 45, 0.07);
+    --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --ui-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--desk); }
+  body { margin: 0; padding: 40px 24px 80px; font: 13px/1.4 var(--ui); color: var(--ink); }
+  .sheet-caption { max-width: 1280px; margin: 0 auto 10px; display: flex; gap: 16px; align-items: baseline; font: 12px var(--mono); color: var(--ink-2); }
+  .sheet-caption b { color: var(--ink); font-weight: 600; }
+  .intro { max-width: 1280px; margin: 0 auto 36px; color: var(--ink-2); font-size: 13px; }
+  .intro h1 { font: 600 20px var(--ui-display); color: var(--ink); margin: 0 0 4px; letter-spacing: -0.01em; }
+
+  /* ---------- window ---------- */
+  .win { max-width: 1280px; height: 800px; margin: 0 auto 64px; background: var(--paper); border: 1px solid rgba(0,0,0,.18); border-radius: 8px; box-shadow: 0 8px 28px rgba(40,35,25,.18), 0 1px 3px rgba(40,35,25,.12); display: grid; grid-template-rows: 32px 1fr 26px; grid-template-columns: 196px 1fr; overflow: hidden; }
+  .titlebar { grid-column: 1 / -1; display: flex; align-items: center; padding-left: 14px; gap: 10px; font-size: 12px; color: var(--ink-2); }
+  .titlebar .mark { width: 18px; height: 12px; }
+  .titlebar .controls { margin-left: auto; display: flex; height: 100%; }
+  .titlebar .controls span { width: 46px; display: grid; place-items: center; }
+  .titlebar .controls svg { width: 10px; height: 10px; stroke: var(--ink-2); stroke-width: 1; fill: none; }
+
+  /* ---------- rail ---------- */
+  .rail { border-right: 1px solid var(--rule); padding: 8px 8px 12px; display: flex; flex-direction: column; gap: 1px; }
+  .nav { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 4px; color: var(--ink-2); position: relative; }
+  .nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .nav kbd { font: 11px var(--mono); color: var(--ink-3); }
+  .nav.on { color: var(--ink); background: rgba(58,52,40,.06); font-weight: 600; }
+  .nav.on::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px; background: var(--red); border-radius: 1px; }
+  .rail .spacer { flex: 1; }
+  .rail .sep { height: 1px; background: var(--rule); margin: 6px 10px; }
+  .nav .off { font: 11px var(--mono); color: var(--ink-3); }
+
+  /* ---------- main ---------- */
+  main { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 14px; padding: 14px 20px 12px; }
+  .head h2 { font: 600 20px var(--ui-display); margin: 0; letter-spacing: -0.01em; }
+  .head .meta { font: 12px var(--mono); color: var(--ink-2); }
+  .head .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .field { display: flex; align-items: center; gap: 8px; height: 30px; width: 260px; padding: 0 8px 0 10px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); color: var(--ink-3); }
+  .field svg { width: 15px; height: 15px; fill: none; stroke: var(--ink-2); stroke-width: 1.75; stroke-linecap: round; }
+  .field kbd, .chip kbd { margin-left: auto; font: 11px var(--mono); color: var(--ink-2); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 4px; }
+  .chip { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: 4px; color: var(--ink-2); }
+  .seg { display: flex; border: 1px solid var(--rule-strong); border-radius: 4px; overflow: hidden; height: 30px; }
+  .seg span { padding: 0 12px; display: grid; place-items: center; font: 12px var(--mono); color: var(--ink-2); border-left: 1px solid var(--rule); }
+  .seg span:first-child { border-left: 0; }
+  .seg span.on { background: var(--ink); color: var(--paper); }
+  .btn { height: 26px; padding: 0 10px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); font: 12px var(--ui); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .btn.quiet { background: transparent; color: var(--ink-2); }
+  .btn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .lbl { font: 600 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+
+  /* ---------- live strips ---------- */
+  .strips { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 20px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); }
+  .strip { padding: 10px 12px 8px; border-left: 1px solid var(--rule); min-width: 0; }
+  .strip:first-child { border-left: 0; }
+  .strip .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .strip .val { font: 500 22px var(--mono); letter-spacing: -0.02em; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+  .strip .val small { font-size: 12px; color: var(--ink-2); letter-spacing: 0; }
+  .strip .sub { font: 11px var(--mono); color: var(--ink-2); margin-bottom: 6px; }
+  .strip svg { display: block; width: 100%; height: 54px; }
+
+  .note { margin: 10px 20px 0; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-left: 2px solid var(--red); background: var(--red-wash); font-size: 13px; }
+  .note .t { font: 12px var(--mono); color: var(--red); }
+  .note .act { margin-left: auto; display: flex; gap: 6px; }
+
+  /* ---------- tables ---------- */
+  .table { margin: 12px 20px 0; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); overflow: hidden; flex: 1; min-height: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: right; font: 600 11px var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 8px 12px; border-bottom: 1px solid var(--rule-strong); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th.sorted { color: var(--ink); }
+  th.sorted svg { width: 10px; height: 10px; vertical-align: -1px; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  td { padding: 0 12px; height: 30px; border-bottom: 1px solid var(--rule-fine); text-align: right; font: 12.5px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td:first-child { font: 13px var(--ui); }
+  td .name { display: inline-flex; align-items: center; gap: 8px; }
+  td .tw { width: 14px; height: 14px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  td .tw.none { visibility: hidden; }
+  td .badge { width: 18px; height: 18px; border-radius: 3px; background: var(--paper); border: 1px solid var(--rule-strong); display: inline-grid; place-items: center; font: 600 10px var(--ui); color: var(--ink-2); flex: none; }
+  td .dim { color: var(--ink-2); font-size: 12px; }
+  td .shield { width: 13px; height: 13px; fill: none; stroke: var(--ink-2); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  tr.child td:first-child { padding-left: 56px; color: var(--ink-2); }
+  tr.child td { height: 26px; color: var(--ink-2); }
+  tr.sel td { background: var(--red-wash); }
+  tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--red); }
+  td.hot { color: var(--red); font-weight: 600; }
+  td .bar { display: inline-block; vertical-align: middle; width: 36px; height: 3px; margin-left: 8px; background: var(--rule); position: relative; }
+  td .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink-2); }
+  td.hot .bar i { background: var(--red); }
+  tr.self td { color: var(--ink-2); }
+
+  /* ---------- status bar ---------- */
+  .status { grid-column: 1 / -1; border-top: 1px solid var(--rule); display: flex; align-items: center; gap: 18px; padding: 0 14px; font: 11.5px var(--mono); color: var(--ink-2); }
+  .status .warn { color: var(--ink); }
+  .status .warn a { color: var(--red); text-decoration: underline; text-underline-offset: 2px; }
+  .status .r { margin-left: auto; display: flex; gap: 18px; }
+
+  /* ---------- rewind ---------- */
+  .drum { margin: 0 20px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); position: relative; }
+  .drum svg { display: block; width: 100%; }
+  .lower { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; margin: 12px 20px 0; flex: 1; min-height: 0; }
+  .panel { border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); overflow: hidden; display: flex; flex-direction: column; }
+  .panel .ph { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px 8px; border-bottom: 1px solid var(--rule-strong); }
+  .panel .ph .num { font-size: 13px; }
+  .answer { padding: 10px 12px; border-bottom: 1px solid var(--rule); font-size: 13px; line-height: 1.5; }
+  .answer b { font-weight: 600; }
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { display: grid; grid-template-columns: 112px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 12px; border-bottom: 1px solid var(--rule-fine); }
+  .events li .t { font: 12px var(--mono); color: var(--ink-2); }
+  .events li .d { font: 12px var(--mono); color: var(--ink-2); }
+  .events li.on { background: var(--red-wash); box-shadow: inset 2px 0 0 var(--red); }
+  .events li.on .t { color: var(--red); }
+  .events li .s { color: var(--ink-2); font-size: 12px; }
+  .keys { padding: 8px 12px; margin-top: auto; border-top: 1px solid var(--rule); font: 11.5px var(--mono); color: var(--ink-2); display: flex; gap: 14px; flex-wrap: wrap; }
+  .keys kbd { font: inherit; color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 3px; padding: 0 4px; }
+
+  /* ---------- startup ---------- */
+  .figures { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 20px; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); }
+  .fig { padding: 10px 14px; border-left: 1px solid var(--rule); }
+  .fig:first-child { border-left: 0; }
+  .fig .v { font: 500 22px var(--mono); letter-spacing: -0.02em; margin-top: 2px; }
+  .fig .v small { font-size: 12px; color: var(--ink-2); letter-spacing: 0; }
+  .fig .s { font: 11px var(--mono); color: var(--ink-2); }
+  .fig .s.red { color: var(--red); }
+  .gantt { margin: 12px 20px 0; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--sheet); }
+  .gantt svg { display: block; width: 100%; }
+  .source { font: 11px var(--mono); color: var(--ink-2); padding: 0 12px 8px; }
+  .state { font: 12px var(--mono); }
+  .state.off { color: var(--ink-2); }
+  .state.delay { color: var(--ink); }
+  .lock { font: 11.5px var(--mono); color: var(--ink-2); }
+  td.src { text-align: left; font: 13px var(--ui); color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Seismo · static mockup v1</h1>
+  Three screens for review: Live view, Rewind and the startup timeline. Sample data, no real measurements. The letter squares stand in for each app's own icon, which the real app reads from its exe. Windows system fonts only (Segoe UI Variable and Cascadia Mono), so the app ships no font files.
+</div>
+
+<!-- ======================= 01 LIVE ======================= -->
+<div class="sheet-caption"><b>01</b><span>Live view</span><span>grouped by app · sorted by CPU · one row selected</span></div>
+<div class="win" id="live">
+  <div class="titlebar" data-titlebar></div>
+  <nav class="rail" data-rail="live"></nav>
+  <main>
+    <div class="head">
+      <h2>Live</h2>
+      <span class="meta">every 1 s · 14:32:07</span>
+      <div class="right">
+        <div class="field"><svg viewBox="0 0 24 24" data-icon="search"></svg>Type to filter<kbd>/</kbd></div>
+        <div class="chip">Commands <kbd>Ctrl K</kbd></div>
+      </div>
+    </div>
+
+    <div class="strips">
+      <div class="strip"><div class="top"><span class="lbl">CPU</span></div><div class="val">38<small> %</small></div><div class="sub">3.30 GHz max · 12 threads</div><svg data-trace="cpu" viewBox="0 0 200 54" preserveAspectRatio="none"></svg></div>
+      <div class="strip"><div class="top"><span class="lbl">Memory</span></div><div class="val">9.8<small> / 13.9 GB</small></div><div class="sub">commit 14.1 / 22.0 GB</div><svg data-trace="mem" viewBox="0 0 200 54" preserveAspectRatio="none"></svg></div>
+      <div class="strip"><div class="top"><span class="lbl">Disk</span></div><div class="val">21<small> MB/s</small></div><div class="sub">active 34% · C:</div><svg data-trace="disk" viewBox="0 0 200 54" preserveAspectRatio="none"></svg></div>
+      <div class="strip"><div class="top"><span class="lbl">Network</span></div><div class="val">1.3<small> Mb/s</small></div><div class="sub">↓ 1.2 · ↑ 0.1 · Wi-Fi</div><svg data-trace="net" viewBox="0 0 200 54" preserveAspectRatio="none"></svg></div>
+      <div class="strip"><div class="top"><span class="lbl">GPU</span></div><div class="val">8<small> %</small></div><div class="sub">laptop GPU · 0.6 / 4.0 GB</div><svg data-trace="gpu" viewBox="0 0 200 54" preserveAspectRatio="none"></svg></div>
+    </div>
+
+    <div class="note">
+      <span class="t">14:28</span>
+      <span>Microsoft Defender has used about 30% CPU for 4 minutes. A scheduled scan is running; it usually finishes on its own.</span>
+      <span class="act"><span class="btn quiet">Why is my PC slow?</span></span>
+    </div>
+
+    <div class="table">
+      <table>
+        <thead><tr>
+          <th>Name</th><th>Procs</th><th class="sorted">CPU <svg viewBox="0 0 24 24" data-icon="chevron-down"></svg></th><th>Memory</th><th>I/O</th><th>Network</th><th>GPU</th>
+        </tr></thead>
+        <tbody data-live-rows></tbody>
+      </table>
+    </div>
+  </main>
+  <div class="status">
+    <span class="warn">Not elevated: I/O counts all reads and writes. <a>Restart as admin</a> for exact disk and network per app.</span>
+    <span class="r"><span>287 processes</span><span>history 24 h · 6.2 MB</span><span>Seismo 18.4 MB · 0.2% CPU</span></span>
+  </div>
+</div>
+
+<!-- ======================= 02 REWIND ======================= -->
+<div class="sheet-caption"><b>02</b><span>Rewind</span><span>scrubbed back to an automatic event</span></div>
+<div class="win" id="rewind">
+  <div class="titlebar" data-titlebar></div>
+  <nav class="rail" data-rail="rewind"></nav>
+  <main>
+    <div class="head">
+      <h2>Rewind</h2>
+      <span class="meta">Today 09:42:13</span>
+      <div class="right">
+        <div class="seg"><span>1 h</span><span>6 h</span><span class="on">24 h</span></div>
+        <span class="btn quiet">Back to live</span>
+      </div>
+    </div>
+    <div class="drum"><svg data-drum viewBox="0 0 1044 300"></svg></div>
+    <div class="lower">
+      <div class="panel">
+        <div class="ph"><span class="lbl">At</span><span class="num">Today 09:42:13</span><span class="dim" style="margin-left:auto;font:11px var(--mono);color:var(--ink-2)">1-minute samples</span></div>
+        <div class="answer"><b>Disk was at 100% for 6 min 12 s.</b> Windows Update was installing an update: the Windows Modules Installer Worker wrote 1.9 GB, and Microsoft Defender scanned the new files.</div>
+        <table>
+          <thead><tr><th>Name</th><th class="sorted">Disk <svg viewBox="0 0 24 24" data-icon="chevron-down"></svg></th><th>CPU</th><th>Memory</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><span class="name"><span class="badge">W</span>Windows Modules Installer Worker</span></td><td class="hot">96.4 MB/s</td><td>18.2%</td><td>212 MB</td></tr>
+            <tr><td><span class="name"><span class="badge">S</span>Service Host: Windows Update <span class="dim">wuauserv</span></span></td><td>11.0 MB/s</td><td>2.1%</td><td>46 MB</td></tr>
+            <tr><td><span class="name"><span class="badge">M</span>Microsoft Defender Antivirus</span></td><td>8.7 MB/s</td><td>14.6%</td><td>398 MB</td></tr>
+            <tr><td><span class="name"><span class="badge">W</span>Windows Search Indexer</span></td><td>4.0 MB/s</td><td>1.3%</td><td>61 MB</td></tr>
+            <tr><td><span class="name"><span class="badge">G</span>Google Chrome <span class="dim">21</span></span></td><td>0.6 MB/s</td><td>4.4%</td><td>2,640 MB</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="ph"><span class="lbl">Events</span><span class="num" style="color:var(--ink-2)">last 24 h · 4</span></div>
+        <ul class="events">
+          <li><span class="t">Yesterday 22:47</span><span>Memory 94% <span class="s">· Google Chrome held 6.1 GB</span></span><span class="d">3 min</span></li>
+          <li class="on"><span class="t">Today 09:42</span><span>Disk 100% <span class="s">· Windows Update</span></span><span class="d">6 min</span></li>
+          <li><span class="t">Today 11:15</span><span>CPU 96% <span class="s">· cargo build (rustc)</span></span><span class="d">2 min</span></li>
+          <li><span class="t">Today 13:58</span><span>Disk 100% <span class="s">· Defender scan</span></span><span class="d">5 min</span></li>
+        </ul>
+        <div class="keys"><span><kbd>←</kbd> <kbd>→</kbd> 1 sample</span><span><kbd>Shift</kbd> 1 min</span><span><kbd>[</kbd> <kbd>]</kbd> previous / next event</span><span><kbd>Esc</kbd> live</span></div>
+      </div>
+    </div>
+  </main>
+  <div class="status">
+    <span>Stored: last hour every 1 s, then every 1 min · 6.2 MB of 64 MB cap</span>
+    <span class="r"><span>Asleep 01:31 to 08:55 (no samples)</span></span>
+  </div>
+</div>
+
+<!-- ======================= 03 STARTUP ======================= -->
+<div class="sheet-caption"><b>03</b><span>Startup timeline</span><span>last cold boot, with startup entries</span></div>
+<div class="win" id="startup">
+  <div class="titlebar" data-titlebar></div>
+  <nav class="rail" data-rail="startup"></nav>
+  <main>
+    <div class="head">
+      <h2>Startup</h2>
+      <span class="meta">Yesterday 20:52 · cold boot</span>
+      <div class="right">
+        <div class="seg"><span class="on">Last cold boot</span><span>Fast Startup · today 10:58</span></div>
+      </div>
+    </div>
+    <div class="figures">
+      <div class="fig"><div class="lbl">Boot</div><div class="v">26.8<small> s</small></div><div class="s">power on to sign-in screen</div></div>
+      <div class="fig"><div class="lbl">Sign-in to ready</div><div class="v">15.6<small> s</small></div><div class="s">desktop and startup apps</div></div>
+      <div class="fig"><div class="lbl">Total</div><div class="v">42.4<small> s</small></div><div class="s red">+6.4 s vs 30-day median</div></div>
+      <div class="fig"><div class="lbl">Slowed it most</div><div class="v" style="font-size:18px;padding-top:4px">Music player</div><div class="s">+6.1 s longer than usual</div></div>
+    </div>
+    <div class="gantt"><svg data-gantt viewBox="0 0 1044 236"></svg><div class="source">Durations from the Diagnostics-Performance log, read as admin on 2 Dec. Boot and sign-in times come from the System log and need no admin.</div></div>
+    <div class="table" style="margin-bottom:0">
+      <table>
+        <thead><tr><th>Startup entry</th><th style="text-align:left">Source</th><th class="sorted">Last boot <svg viewBox="0 0 24 24" data-icon="chevron-down"></svg></th><th style="text-align:left">Status</th><th></th></tr></thead>
+        <tbody>
+          <tr class="sel"><td><span class="name"><span class="badge">S</span>Music player</span></td><td class="src">Run key · you</td><td class="hot">8.6 s</td><td style="text-align:left"><span class="state">Enabled</span></td><td><span class="btn">Delay 60 s</span> <span class="btn quiet">Disable</span></td></tr>
+          <tr><td><span class="name"><span class="badge">O</span>Microsoft OneDrive</span></td><td class="src">Run key · you</td><td>6.7 s</td><td style="text-align:left"><span class="state">Enabled</span></td><td><span class="btn quiet">Delay</span> <span class="btn quiet">Disable</span></td></tr>
+          <tr><td><span class="name"><span class="badge">D</span>Chat app</span></td><td class="src">Run key · you</td><td>6.6 s</td><td style="text-align:left"><span class="state delay">Delayed 60 s</span></td><td><span class="btn quiet">Undo delay</span></td></tr>
+          <tr><td><span class="name"><span class="badge">R</span>Audio helper</span></td><td class="src">Run key · all users</td><td>1.9 s</td><td style="text-align:left"><span class="state">Enabled</span></td><td><span class="lock">Needs admin</span></td></tr>
+          <tr><td><span class="name"><span class="badge">G</span>GoogleUpdaterTaskUser</span></td><td class="src">Task at sign-in</td><td>0.9 s</td><td style="text-align:left"><span class="state off">Disabled</span></td><td><span class="btn quiet">Enable</span></td></tr>
+          <tr><td><span class="name"><span class="badge">N</span>Graphics settings</span></td><td class="src">Task at sign-in · all users</td><td>0.7 s</td><td style="text-align:left"><span class="state">Enabled</span></td><td><span class="lock">Needs admin</span></td></tr>
+          <tr><td><span class="name"><span class="badge">P</span>Phone Link <span class="dim">Microsoft</span></span></td><td class="src">Store app</td><td>0.6 s</td><td style="text-align:left"><span class="state">Enabled</span></td><td><span class="btn quiet">Delay</span> <span class="btn quiet">Disable</span></td></tr>
+          <tr><td><span class="name"><span class="badge">S</span>Game launcher</span></td><td class="src">Run key · you</td><td>not run</td><td style="text-align:left"><span class="state off">Disabled</span></td><td><span class="btn quiet">Enable</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <div class="status">
+    <span>8 startup entries · 5 enabled · 1 delayed · 2 disabled</span>
+    <span class="r"><span>Changes are saved to the same settings Windows uses, so Task Manager shows them too</span></span>
+  </div>
+</div>
+
+<script>
+// ---------- iconfx line icons (raw SVG inner markup) ----------
+const ICON = {
+  cpu: '<rect width="12" height="12" x="6" y="6" rx="2"/><rect width="5" height="5" x="9.5" y="9.5" rx="1"/><path d="M9.5 2.5V6m5-3.5V6m-5 12v3.5m5-3.5v3.5m-12-12H6m-3.5 5H6m12-5h3.5m-3.5 5h3.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12h3.5"/>',
+  power: '<path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5m0-9h.01"/>',
+  terminal: '<rect width="19" height="16" x="2.5" y="4" rx="2"/><path d="m6.5 9 3 3-3 3"/><path d="M12 15h5"/>',
+  server: '<rect width="18" height="7" x="3" y="3.5" rx="2"/><rect width="18" height="7" x="3" y="13.5" rx="2"/><path d="M11 7h5.5M11 17h5.5"/><path d="M7 7h.01"/><path d="M7 17h.01"/>',
+  settings: '<path d="m10.124 4.997.39-2.38h2.972l.39 2.38a7.3 7.3 0 0 1 1.749.724l1.959-1.407 2.102 2.102-1.407 1.959a7.3 7.3 0 0 1 .724 1.749l2.38.39v2.972l-2.38.39a7.3 7.3 0 0 1-.724 1.749l1.407 1.959-2.102 2.102-1.959-1.407a7.3 7.3 0 0 1-1.749.724l-.39 2.38h-2.972l-.39-2.38a7.3 7.3 0 0 1-1.749-.724l-1.959 1.407-2.102-2.102 1.407-1.959a7.3 7.3 0 0 1-.724-1.749l-2.38-.39v-2.972l2.38-.39a7.3 7.3 0 0 1 .724-1.749L4.314 6.416l2.102-2.102 1.959 1.407a7.3 7.3 0 0 1 1.749-.724"/><circle cx="12" cy="12" r="3"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  bell: '<path d="M6 10.5a6 6 0 0 1 12 0V15l1.5 2.5h-15L6 15Z"/><path d="M12 2.5v2"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
+  'shield-check': '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6Z"/><path d="M8 12.25 10.75 15 16 9.5"/>',
+};
+const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+document.querySelectorAll('[data-icon]').forEach(s => { s.innerHTML = ICON[s.dataset.icon]; });
+
+// ---------- title bar and rail ----------
+const MARK = '<svg class="mark" viewBox="0 0 18 12" fill="none" stroke="#24231f" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M0.7 6h3.2l1.4-3 2 8 2.2-10.3 1.9 8.1 1.3-2.8h4.6"/></svg>';
+document.querySelectorAll('[data-titlebar]').forEach(t => {
+  t.innerHTML = `${MARK}<span>Seismo</span><span class="controls"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></span>`;
+});
+const NAV = [['live', 'cpu', 'Live', '1'], ['rewind', 'clock', 'Rewind', '2'], ['startup', 'power', 'Startup', '3'], ['why', 'info', 'Why slow?', '4'], ['ports', 'terminal', 'Ports', '5'], ['services', 'server', 'Services', '6']];
+document.querySelectorAll('[data-rail]').forEach(r => {
+  const on = r.dataset.rail;
+  r.innerHTML = NAV.map(([id, ic, label, key]) => `<div class="nav${id === on ? ' on' : ''}">${icon(ic)}<span>${label}</span><kbd>${key}</kbd></div>`).join('')
+    + '<div class="spacer"></div><div class="sep"></div>'
+    + `<div class="nav">${icon('bell')}<span>Alerts</span><span class="off">off</span></div>`
+    + `<div class="nav">${icon('settings')}<span>Settings</span></div>`;
+});
+
+// ---------- deterministic sample data ----------
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const NS = 'http://www.w3.org/2000/svg';
+const css = getComputedStyle(document.documentElement);
+const C = k => css.getPropertyValue(k).trim();
+
+function grid(w, h, fx, fy, mx, my) {
+  let d = '', D = '';
+  for (let x = 0; x <= w; x += fx) (Math.round(x / fx) % (mx / fx) === 0 ? (D += `M${x} 0V${h}`) : (d += `M${x} 0V${h}`));
+  for (let y = 0; y <= h; y += fy) (Math.round(y / fy) % (my / fy) === 0 ? (D += `M0 ${y}H${w}`) : (d += `M0 ${y}H${w}`));
+  return `<path d="${d}" stroke="${C('--rule-fine')}" stroke-width="1" shape-rendering="crispEdges" vector-effect="non-scaling-stroke"/><path d="${D}" stroke="${C('--rule')}" stroke-width="1" shape-rendering="crispEdges" vector-effect="non-scaling-stroke"/>`;
+}
+function line(pts, color, width = 1.25) {
+  return `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+}
+
+// ---------- live strips: last 60 s ----------
+const SERIES = {
+  cpu: (r, i) => 14 + r() * 8 + (i > 30 ? 16 + r() * 6 : 0) + (i === 44 ? 22 : 0),
+  mem: (r, i) => 68 + i * 0.05 + r() * 1.2,
+  disk: (r, i) => (r() < 0.25 ? 20 + r() * 60 : 3 + r() * 10) + (i > 50 ? 18 : 0),
+  net: (r, i) => (r() < 0.15 ? 30 + r() * 40 : 2 + r() * 6),
+  gpu: (r, i) => 5 + r() * 6 + (i % 17 === 0 ? 10 : 0),
+};
+document.querySelectorAll('[data-trace]').forEach((s, k) => {
+  const r = rng(11 + k), f = SERIES[s.dataset.trace], n = 60, w = 200, h = 54;
+  const pts = Array.from({ length: n }, (_, i) => [i * w / (n - 1), h - Math.min(98, f(r, i)) / 100 * (h - 4) - 2]);
+  const last = pts[n - 1];
+  s.innerHTML = grid(w, h, 200 / 12, 54 / 6, 200 / 4, 54 / 2) + line(pts, C('--ink'))
+    + `<circle cx="${last[0] - 1.5}" cy="${last[1]}" r="2.2" fill="${C('--red')}" vector-effect="non-scaling-stroke"/>`;
+});
+
+// ---------- live table ----------
+const ROWS = [
+  { n: 'Microsoft Defender Antivirus', b: 'M', p: 1, cpu: 31.4, mem: 412, io: '18.2 MB/s', net: '0 Mb/s', gpu: '0%', hot: true },
+  { n: 'Google Chrome', b: 'G', p: 23, cpu: 9.8, mem: 2914, io: '0.4 MB/s', net: '1.2 Mb/s', gpu: '6%', open: true, sel: true, kids: [
+    ['Browser', 1.2, 318, '0.1 MB/s', '0 Mb/s', '0%'],
+    ['GPU process', 3.9, 402, '0 MB/s', '0 Mb/s', '6%'],
+    ['Renderers · 14', 3.6, 1874, '0.2 MB/s', '0 Mb/s', '0%'],
+    ['Network service', 0.6, 64, '0.1 MB/s', '1.2 Mb/s', '0%'],
+    ['Extensions · 3', 0.5, 256, '0 MB/s', '0 Mb/s', '0%'],
+  ] },
+  { n: 'Visual Studio Code', b: 'V', p: 11, cpu: 2.1, mem: 1236, io: '0.3 MB/s', net: '0 Mb/s', gpu: '1%' },
+  { n: 'Desktop Window Manager', b: 'D', p: 1, cpu: 1.6, mem: 96, io: '0 MB/s', net: '0 Mb/s', gpu: '2%', prot: true },
+  { n: 'System', b: 'S', p: 1, cpu: 0.9, mem: 0.1, io: '1.4 MB/s', net: '0 Mb/s', gpu: '0%', prot: true },
+  { n: 'Chat app', b: 'D', p: 6, cpu: 0.8, mem: 512, io: '0 MB/s', net: '0.1 Mb/s', gpu: '1%' },
+  { n: 'Windows Explorer', b: 'W', p: 1, cpu: 0.6, mem: 142, io: '0 MB/s', net: '0 Mb/s', gpu: '0%' },
+  { n: 'Service Host: Windows Update', sub: 'wuauserv', b: 'S', p: 1, cpu: 0.4, mem: 38, io: '0.1 MB/s', net: '0 Mb/s', gpu: '0%' },
+  { n: 'Music player', b: 'S', p: 5, cpu: 0.3, mem: 288, io: '0 MB/s', net: '0 Mb/s', gpu: '0%' },
+  { n: 'Seismo', b: 'S', p: 1, cpu: 0.2, mem: 18.4, io: '0 MB/s', net: '0 Mb/s', gpu: '0%', self: true },
+];
+const mb = v => v >= 1000 ? v.toLocaleString('en-US') + ' MB' : v + ' MB';
+const bar = v => `<span class="bar"><i style="width:${Math.min(100, v * 2.5)}%"></i></span>`;
+document.querySelector('[data-live-rows]').innerHTML = ROWS.map(r => {
+  const tw = r.kids ? icon(r.open ? 'chevron-down' : 'chevron-right', 'tw') : `<svg class="tw none" viewBox="0 0 24 24"></svg>`;
+  const prot = r.prot ? ` <svg class="shield" viewBox="0 0 24 24" aria-label="Protected">${ICON['shield-check']}</svg>` : '';
+  const sub = r.sub ? ` <span class="dim">${r.sub}</span>` : '';
+  let html = `<tr class="${r.sel ? 'sel' : ''}${r.self ? ' self' : ''}"><td><span class="name">${tw}<span class="badge">${r.b}</span>${r.n}${sub}${prot}</span></td><td>${r.p}</td><td class="${r.hot ? 'hot' : ''}">${r.cpu.toFixed(1)}%${bar(r.cpu)}</td><td>${mb(r.mem)}</td><td>${r.io}</td><td>${r.net}</td><td>${r.gpu}</td></tr>`;
+  if (r.open) html += r.kids.map(k => `<tr class="child"><td>${k[0]}</td><td></td><td>${k[1].toFixed(1)}%${bar(k[1])}</td><td>${mb(k[2])}</td><td>${k[3]}</td><td>${k[4]}</td><td>${k[5]}</td></tr>`).join('');
+  return html;
+}).join('');
+
+// ---------- rewind drum chart: 24 h ----------
+(function drum() {
+  const s = document.querySelector('[data-drum]');
+  const W = 1044, L = 84, R = 16, plotW = W - L - R, chH = 62, gap = 10, top = 46;
+  const start = 14 * 60 + 32; // yesterday 14:32, in minutes
+  const N = 24 * 60; // one point per minute
+  const x = m => L + m / N * plotW;
+  const minOf = (hh, mm, today) => (today ? 24 * 60 : 0) + hh * 60 + mm - start;
+  const sleepA = minOf(1, 31, true), sleepB = minOf(8, 55, true);
+  const ev = [
+    { m: minOf(22, 47, false), d: 3, ch: 1, label: 'Memory 94%' },
+    { m: minOf(9, 42, true), d: 6, ch: 2, label: 'Disk 100%', on: true },
+    { m: minOf(11, 15, true), d: 2, ch: 0, label: 'CPU 96%' },
+    { m: minOf(13, 58, true), d: 5, ch: 2, label: 'Disk 100%' },
+  ];
+  const r = rng(7);
+  const chans = [
+    { name: 'CPU', unit: '%', f: (m) => 8 + r() * 10 + (r() < 0.04 ? 30 * r() : 0) + (m > minOf(9, 0, true) && m < minOf(13, 0, true) ? 8 : 0) },
+    { name: 'MEMORY', unit: '%', f: (m) => 52 + 16 * Math.sin(m / 300) + r() * 3 + (m > minOf(21, 30, false) && m < minOf(23, 30, false) ? 18 : 0) },
+    { name: 'DISK', unit: 'active', f: (m) => r() < 0.06 ? 20 + r() * 40 : 2 + r() * 6 },
+  ];
+  let out = '';
+  // hatch for the asleep span
+  out += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="${C('--rule-strong')}" stroke-width="1"/></pattern></defs>`;
+  chans.forEach((c, ci) => {
+    const y0 = top + ci * (chH + gap);
+    out += `<g transform="translate(${L} ${y0})">${grid(plotW, chH, plotW / 96, chH / 4, plotW / 24, chH / 2)}</g>`;
+    out += `<rect x="${L}" y="${y0}" width="${plotW}" height="${chH}" fill="none" stroke="${C('--rule-strong')}" shape-rendering="crispEdges"/>`;
+    out += `<text x="14" y="${y0 + chH / 2 + 4}" font-family="Segoe UI Variable Text, Segoe UI, sans-serif" font-size="11" font-weight="600" letter-spacing=".06em" fill="${C('--ink-2')}">${c.name}</text>`;
+    out += `<text x="${L - 6}" y="${y0 + 9}" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace" font-size="9.5" fill="${C('--ink-3')}">100</text>`;
+    out += `<text x="${L - 6}" y="${y0 + chH}" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace" font-size="9.5" fill="${C('--ink-3')}">0</text>`;
+    out += `<rect x="${x(sleepA)}" y="${y0}" width="${x(sleepB) - x(sleepA)}" height="${chH}" fill="url(#hatch)" opacity=".55"/>`;
+    // two segments around the sleep gap
+    [[0, sleepA], [sleepB, N]].forEach(([a, b]) => {
+      const pts = [];
+      for (let m = a; m < b; m += 3) {
+        let v = c.f(m);
+        ev.forEach(e => { if (e.ch === ci && m >= e.m - 1 && m <= e.m + e.d) v = ci === 1 ? 94 : 97 + r() * 3; });
+        pts.push([x(m), y0 + chH - Math.min(99, v) / 100 * (chH - 4) - 2]);
+      }
+      out += line(pts, C('--ink'), 1);
+    });
+  });
+  const bottom = top + 3 * chH + 2 * gap;
+  // hour ruler
+  // the first whole hour after 14:32 is 15:00, 28 minutes in
+  for (let k = 0; k < 24; k++) {
+    const xx = x(28 + k * 60), clock = (15 + k) % 24;
+    out += `<path d="M${xx} ${bottom}v${clock % 2 ? 4 : 7}" stroke="${C('--ink-2')}" shape-rendering="crispEdges"/>`;
+    if (clock % 2 === 0) out += `<text x="${xx}" y="${bottom + 20}" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" fill="${C('--ink-2')}">${String(clock).padStart(2, '0')}:00</text>`;
+  }
+  out += `<text x="${(x(sleepA) + x(sleepB)) / 2}" y="${top + chH + gap + chH / 2 + 4}" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="${C('--ink-2')}">asleep</text>`;
+  // resolution band: 1 s detail for the last hour
+  const hourAgo = N - 60;
+  out += `<path d="M${x(hourAgo)} ${bottom + 30}H${x(N)}" stroke="${C('--ink-2')}" stroke-width="2"/><text x="${x(hourAgo) - 6}" y="${bottom + 33}" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace" font-size="10" fill="${C('--ink-2')}">1-s detail</text>`;
+  // event picks
+  // event picks: labels go on one of two rows so they never overlap, and turn left near the edge
+  const rowEnd = [-1e9, -1e9];
+  ev.forEach(e => {
+    const xx = x(e.m), col = e.on ? C('--ink') : C('--ink-2'), labW = e.label.length * 6.4 + 10;
+    const left = xx + labW > W - 4;
+    const from = left ? xx - labW : xx;
+    const row = from > rowEnd[0] + 6 ? 0 : 1;
+    rowEnd[row] = from + labW;
+    const ty = top - 22 + row * 13;
+    out += `<path d="M${xx} ${ty - 6}V${bottom}" stroke="${e.on ? C('--red') : col}" stroke-width="${e.on ? 1.5 : 1}" ${e.on ? '' : 'stroke-dasharray="2 3"'}/>`;
+    out += `<path d="M${xx} ${ty - 6}h${left ? -5 : 5}" stroke="${e.on ? C('--red') : col}" stroke-width="1.25"/>`;
+    out += `<text x="${left ? xx - 8 : xx + 8}" y="${ty}" ${left ? 'text-anchor="end"' : ''} font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" fill="${e.on ? C('--red') : col}">${e.label}</text>`;
+    if (e.on) out += `<path d="M${xx - 5} ${bottom + 1}h10l-5 -6Z" fill="${C('--red')}"/>`;
+  });
+  s.setAttribute('viewBox', `0 0 ${W} ${bottom + 42}`);
+  s.innerHTML = out;
+})();
+
+// ---------- startup gantt ----------
+(function gantt() {
+  const s = document.querySelector('[data-gantt]');
+  const W = 1044, L = 180, R = 20, plotW = W - L - R, top = 26, rowH = 24, maxS = 70;
+  const x = t => L + t / maxS * plotW;
+  const rows = [
+    ['Firmware and Windows', 0, 26.8, 'phase'],
+    ['Sign-in', 26.8, 31.0, 'phase'],
+    ['Desktop ready', 31.0, 33.4, 'phase'],
+    ['Music player', 33.8, 42.4, 'slow'],
+    ['Microsoft OneDrive', 33.6, 40.3, 'app'],
+    ['Chat app', 33.4, 70, 'delayed'],
+    ['Audio helper', 33.5, 35.4, 'app'],
+    ['Windows Security', 33.4, 34.8, 'app'],
+  ];
+  const H = top + rows.length * rowH + 30;
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let out = `<defs><pattern id="hatch2" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V5" stroke="${C('--ink-2')}" stroke-width="1"/></pattern></defs>`;
+  out += `<g transform="translate(${L} ${top - 8})">${grid(plotW, rows.length * rowH + 8, plotW / 70, (rows.length * rowH + 8), plotW / 7, (rows.length * rowH + 8))}</g>`;
+  for (let t = 0; t <= maxS; t += 10) out += `<text x="${x(t)}" y="${top - 13}" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" fill="${C('--ink-2')}">${t} s</text>`;
+  // total marker
+  out += `<path d="M${x(42.4)} ${top - 8}V${top + rows.length * rowH}" stroke="${C('--red')}" stroke-width="1.25"/><path d="M${x(42.4)} ${top + rows.length * rowH}h5" stroke="${C('--red')}" stroke-width="1.25"/><text x="${x(42.4) + 8}" y="${top + rows.length * rowH + 4}" font-family="Cascadia Mono, Consolas, monospace" font-size="10.5" fill="${C('--red')}">42.4 s ready</text>`;
+  rows.forEach(([name, a, b, kind], i) => {
+    const y = top + i * rowH;
+    const col = kind === 'slow' ? C('--red') : C('--ink');
+    out += `<text x="${L - 12}" y="${y + 13}" text-anchor="end" font-family="Segoe UI Variable Text, Segoe UI, sans-serif" font-size="12" fill="${kind === 'phase' ? C('--ink') : C('--ink-2')}" ${kind === 'phase' ? 'font-weight="600"' : ''}>${name}</text>`;
+    if (kind === 'phase') out += `<rect x="${x(a)}" y="${y + 3}" width="${x(b) - x(a)}" height="13" fill="${C('--ink')}" opacity=".85"/>`;
+    else if (kind === 'delayed') out += `<path d="M${x(a)} ${y + 9.5}H${x(b) - 1}" stroke="${C('--ink-2')}" stroke-dasharray="2 3"/><path d="M${x(b) - 6} ${y + 5.5}l5 4-5 4" fill="none" stroke="${C('--ink-2')}"/>`;
+    else out += `<rect x="${x(a) + .5}" y="${y + 3.5}" width="${x(b) - x(a)}" height="12" fill="url(#hatch2)" stroke="${col}" stroke-width="${kind === 'slow' ? 1.5 : 1}"/>`;
+    const lab = (b - a).toFixed(1) + ' s' + (kind === 'slow' ? '  · +6.1 s longer than usual' : '');
+    if (kind === 'delayed') out += `<text x="${x(a) + 10}" y="${y + 13}" font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="${C('--ink-2')}" paint-order="stroke" stroke="${C('--sheet')}" stroke-width="5">delayed 60 s · started at 93 s</text>`;
+    else out += `<text x="${x(b) + 8}" y="${y + 13}" font-family="Cascadia Mono, Consolas, monospace" font-size="11" fill="${kind === 'slow' ? C('--red') : C('--ink-2')}" paint-order="stroke" stroke="${C('--sheet')}" stroke-width="5">${lab}</text>`;
+  });
+  s.innerHTML = out;
+})();
+</script>
+</body>
+</html>
