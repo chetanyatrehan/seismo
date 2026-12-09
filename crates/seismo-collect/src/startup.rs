@@ -420,8 +420,16 @@ mod tests {
             .into_iter()
             .find(|e| e.name == "Placeholder Link")
             .unwrap();
-        assert!(link.command.to_lowercase().contains(r"\explorer.exe"), "{}", link.command);
-        assert!(link.command.ends_with(r#"Placeholder Link.lnk""#), "{}", link.command);
+        assert!(
+            link.command.to_lowercase().contains(r"\explorer.exe"),
+            "{}",
+            link.command
+        );
+        assert!(
+            link.command.ends_with(r#"Placeholder Link.lnk""#),
+            "{}",
+            link.command
+        );
         assert_eq!(link.exe, None);
         std::fs::remove_file(folder.join("Placeholder Link.lnk")).unwrap();
 
