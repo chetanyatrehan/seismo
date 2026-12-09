@@ -5,9 +5,12 @@
 
 #![forbid(unsafe_code)]
 
+pub mod boot;
 pub mod end;
 pub mod format;
 pub mod group;
 pub mod process;
 pub mod protect;
 pub mod rate;
+pub mod startup;
+pub mod xml;
