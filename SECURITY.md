@@ -14,7 +14,7 @@ You should get a reply within 7 days.
 
 - **No network access.** Seismo makes no network connections: no telemetry, no update check, no crash reports. Clippy rejects the standard library's socket types (`clippy.toml`), and cargo-deny bans HTTP, TLS and socket crates (`deny.toml`). Listing open ports reads the Windows connection table; it does not send anything.
 - **Local data only.** Settings and history are stored in your user profile on this PC.
-- **No admin by default.** Seismo runs as a normal user. Some data needs admin rights; Seismo explains which and asks before it restarts elevated.
+- **No admin rights.** Seismo runs as a normal user and never asks to be elevated. When an action needs admin rights, such as ending a system process, Seismo says so.
 - **Careful with processes.** Protected system processes cannot be ended from Seismo, and ending any process asks for confirmation.
 
 ## How this project limits supply-chain risk

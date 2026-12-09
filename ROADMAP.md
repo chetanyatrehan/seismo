@@ -5,12 +5,16 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | Milestone | What it delivers | Status |
 | --- | --- | --- |
 | M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | Done: [Slint chosen](docs/decisions/0001-ui-toolkit.md), [data sources](docs/data-sources.md), [mockup](design/mockup/index.html) |
-| M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Planned |
+| M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Done: CPU, memory and GPU; [measured numbers](README.md#performance-budget) |
 | M2 | Rewind: the history store with retention, the timeline, and automatic events | Planned |
 | M3 | Startup timeline from the event log, and startup entry management | Planned |
 | M4 | "Why is my PC slow?" rules and alerts | Planned |
 | M5 | Developer tools (listening ports, services) and the command palette | Planned |
 | M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | Planned |
+
+## Changes to the plan
+
+- **Disk and network were removed in M1.** They were built, then taken out: disk and network per app need ETW, which needs admin rights, and an admin mode made Seismo harder to use. Seismo shows CPU, memory and GPU, and never asks for admin rights. See [data sources](docs/data-sources.md#what-seismo-shows).
 
 ## Not planned
 
