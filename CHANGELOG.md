@@ -13,4 +13,4 @@ Nothing has been released yet.
 - End task and end process tree, with protected system processes and a check that a process ID was not reused.
 - Right-click menu: priority, open file location, copy name, PID, path or command line, and a details pane.
 - Filter by name, service or PID; keyboard control; resizable, sortable columns.
-- Light and dark themes, and a settings page saved in `%APPDATA%Seismosettings.ini`.
+- Light and dark themes, and a settings page saved in `%APPDATA%\Seismo\settings.ini`.
