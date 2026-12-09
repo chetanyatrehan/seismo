@@ -6,7 +6,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::System::Registry::{
     HKEY, KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE,
     REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyValueW,
-    RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegSetValueExW,
+    RegDeleteKeyW, RegDeleteTreeW, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegSetValueExW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -213,6 +213,15 @@ fn open_with(root: HKEY, path: &str, access: REG_SAM_FLAGS) -> Result<Key, RegEr
     Ok(Key(key))
 }
 
+/// Deletes a key with everything below it. Errors are ignored: it is for clean-up.
+pub fn delete_tree(root: HKEY, path: &str) {
+    let path = HSTRING::from(path);
+    // SAFETY: the path lives until the call returns.
+    let _ = unsafe { RegDeleteTreeW(root, PCWSTR(path.as_ptr())) };
+    // SAFETY: as above; the key itself, now empty.
+    let _ = unsafe { RegDeleteKeyW(root, PCWSTR(path.as_ptr())) };
+}
+
 /// Deletes one value. A missing value is not an error.
 pub fn delete_value(root: HKEY, path: &str, name: &str) -> Result<(), RegError> {
     let (path, name) = (HSTRING::from(path), HSTRING::from(name));
@@ -255,7 +264,7 @@ fn decode(kind: REG_VALUE_TYPE, data: &[u8]) -> Value {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteTreeW};
+    use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 
     /// A key of the test's own under HKCU, deleted with everything in it when dropped.
     pub struct TestKey(pub String);
@@ -271,16 +280,7 @@ pub(crate) mod tests {
 
     impl Drop for TestKey {
         fn drop(&mut self) {
-            let path = HSTRING::from(self.0.as_str());
-            // SAFETY: deletes the test's own key; the name lives until the call returns.
-            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) };
-            // SAFETY: as above, the now empty key itself.
-            let _ = unsafe {
-                windows::Win32::System::Registry::RegDeleteKeyW(
-                    HKEY_CURRENT_USER,
-                    PCWSTR(path.as_ptr()),
-                )
-            };
+            delete_tree(HKEY_CURRENT_USER, &self.0);
         }
     }
 
