@@ -1,13 +1,19 @@
 //! Seismo, a fast task manager for Windows.
 //!
 //! This file connects the Slint UI (`ui/*.slint`) to the collector: it samples once per
-//! second, turns the samples into rows and traces (`view.rs`), and handles the UI's
-//! callbacks for filtering, sorting, selecting and expanding rows.
+//! second, records the history for Rewind (`recording.rs`), turns the samples into rows and
+//! traces (`view.rs`, `rewind_page.rs`), and handles the UI's callbacks. When the window is
+//! closed, Seismo keeps recording with an icon in the notification area (`tray` in the
+//! collector) and stops drawing.
 
 // Release builds are GUI apps, so Windows does not open a console window next to them.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_icon;
 mod end_task;
+mod recording;
+mod rewind;
+mod rewind_page;
 mod settings;
 mod view;
 
@@ -18,19 +24,27 @@ use std::time::{Duration, Instant};
 
 use seismo_collect::Collector;
 use seismo_collect::actions::{EndError, end_process};
+use seismo_collect::autostart;
 use seismo_collect::details::{command_line, exe_path};
 use seismo_collect::icons::exe_icon;
+use seismo_collect::instance;
 use seismo_collect::priority::{Priority, priority_label, set_priority};
 use seismo_collect::shell::{copy_text, open_file_location};
 use seismo_collect::system::{MemoryStatus, local_clock, local_datetime, memory_status};
+use seismo_collect::tray::{Tray, TrayEvent, small_icon_size};
 use seismo_core::end::{PlanContext, plan, with_descendants};
 use seismo_core::format;
 use seismo_core::group::{AppGroup, Member, SortBy, group_processes, matches_filter, sort_groups};
 use seismo_core::process::{ProcessKey, Snapshot};
 use seismo_core::rate::{process_rates, system_cpu_percent};
-use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use seismo_history::Totals;
+use slint::{
+    CloseRequestResponse, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel,
+};
 
-use settings::{Settings, ThemeChoice};
+use recording::Recorder;
+use rewind_page::RewindView;
+use settings::{RETENTION_CHOICES, Settings, ThemeChoice};
 use view::{Context, RowModel, Trace};
 
 /// Rust code generated from `ui/*.slint` by `build.rs`. It is not written by hand, so the
@@ -44,9 +58,12 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{Column, Field, MainWindow, Row, StripData, Theme};
+use ui::{Column, Field, MainWindow, Page, Row, StripData, Theme};
 
-/// Everything the live view remembers between samples.
+/// The name of the mutex that keeps Seismo to one copy per sign-in session.
+const INSTANCE_NAME: &str = "Seismo.SingleInstance";
+
+/// Everything Seismo remembers between samples.
 struct State {
     collector: Collector,
     previous: Option<Snapshot>,
@@ -55,6 +72,8 @@ struct State {
     cpu: Trace,
     mem: Trace,
     gpu: Trace,
+    /// Every app, grouped from the latest two samples, before filtering.
+    all_groups: Vec<AppGroup>,
     sort: SortBy,
     descending: bool,
     filter: String,
@@ -73,6 +92,13 @@ struct State {
     pending: Option<(String, Vec<ProcessKey>)>,
     /// A message for the status bar, with the time it was set.
     message: Option<(String, Instant)>,
+    settings: Settings,
+    recorder: Recorder,
+    rewind: RewindView,
+    /// The notification area icon, while Seismo has one.
+    tray: Option<Tray>,
+    /// Started by Windows at sign-in (`--background`), without a window.
+    background: bool,
 }
 
 /// How many new app icons are read per update; the rest follow in the next seconds.
@@ -82,7 +108,7 @@ const ICONS_PER_UPDATE: usize = 24;
 const MESSAGE_FOR: Duration = Duration::from_secs(8);
 
 impl State {
-    fn new() -> Self {
+    fn new(settings: Settings, background: bool) -> Self {
         Self {
             collector: Collector::new(),
             previous: None,
@@ -91,6 +117,7 @@ impl State {
             cpu: Trace::default(),
             mem: Trace::default(),
             gpu: Trace::default(),
+            all_groups: Vec::new(),
             sort: SortBy::Cpu,
             descending: true,
             filter: String::new(),
@@ -104,6 +131,11 @@ impl State {
             icons: HashMap::new(),
             pending: None,
             message: None,
+            settings,
+            recorder: Recorder::default(),
+            rewind: RewindView::new(),
+            tray: None,
+            background,
         }
     }
 
@@ -127,8 +159,8 @@ impl State {
         self.previous = self.current.replace(snapshot);
     }
 
-    /// Rebuilds the rows and strips from the latest two samples and pushes them to the UI.
-    fn render(&mut self, ui: &MainWindow) {
+    /// Groups the latest two samples into apps, with the names known so far.
+    fn regroup(&mut self) {
         let Some(current) = &self.current else { return };
         let rates = match &self.previous {
             Some(previous) => process_rates(previous, current),
@@ -143,7 +175,63 @@ impl State {
         {
             g.title = "Seismo".to_string();
         }
-        groups.retain(|g| matches_filter(g, &self.filter));
+        self.all_groups = groups;
+    }
+
+    /// Records the latest sample for Rewind.
+    fn record(&mut self) {
+        // The first sample has no rates yet, so its CPU use would read 0.
+        if self.previous.is_none() || !self.settings.record_history {
+            return;
+        }
+        let totals = Totals {
+            cpu: self.cpu.last() as f32,
+            memory_used: self.memory.used(),
+            memory_total: self.memory.total,
+            gpu: self.gpu.last() as f32,
+        };
+        self.recorder.record(&self.all_groups, totals);
+    }
+
+    /// One second: sample, label, record, and update what is on screen.
+    fn tick(&mut self, ui: &MainWindow) {
+        self.sample();
+        if let Some(snapshot) = self.current.clone() {
+            self.collector.refresh_labels(&snapshot);
+        }
+        self.regroup();
+        self.record();
+        self.update_ui(ui);
+    }
+
+    /// Fills the page that is shown. Nothing is drawn while the window is hidden.
+    fn update_ui(&mut self, ui: &MainWindow) {
+        if !ui.window().is_visible() {
+            return;
+        }
+        match ui.get_page() {
+            Page::Live => self.render(ui),
+            Page::Rewind => {
+                self.render_status(ui);
+                self.render_rewind(ui);
+            }
+            Page::Settings => {
+                self.render_status(ui);
+                ui.set_history_note(self.recorder.note(self.settings.record_history).into());
+            }
+            _ => self.render_status(ui),
+        }
+    }
+
+    /// Rebuilds the live view's rows and strips and pushes them to the UI.
+    fn render(&mut self, ui: &MainWindow) {
+        let Some(current) = &self.current else { return };
+        let mut groups: Vec<AppGroup> = self
+            .all_groups
+            .iter()
+            .filter(|g| matches_filter(g, &self.filter))
+            .cloned()
+            .collect();
         sort_groups(&mut groups, self.sort, self.descending);
         let ctx = Context {
             own_pid: std::process::id(),
@@ -207,30 +295,20 @@ impl State {
             ),
         ]);
 
-        let me = current
-            .processes
-            .iter()
-            .find(|p| p.pid == std::process::id());
-        let my_cpu = me
-            .and_then(|p| rates.get(&p.key()))
-            .map_or(0.0, |r| r.cpu_percent);
-        let my_memory = me.map_or(0, |p| p.private_working_set);
         ui.set_clock(local_clock().into());
         ui.set_cpu_total(format!("{:.0}%", self.cpu.last()).into());
         ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
         ui.set_gpu_total(format!("{:.0}%", self.gpu.last()).into());
-        let left = match &self.message {
-            Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
-            _ => "Right-click an app for more actions. Press / to filter, Delete to end the selected app.".to_string(),
-        };
+        let left = self.message_or(
+            "Right-click an app for more actions. Press / to filter, Delete to end the selected app.",
+        );
         ui.set_status_left(left.into());
         ui.set_status_right(
             format!(
-                "{} processes · {} apps shown · Seismo {} · {}",
+                "{} processes · {} apps shown · {}",
                 current.processes.len(),
                 groups.len(),
-                format::memory(my_memory),
-                format::percent(my_cpu)
+                self.own_use()
             )
             .into(),
         );
@@ -238,6 +316,67 @@ impl State {
         ui.set_sort_column(column_of(self.sort));
         ui.set_sort_descending(self.descending);
         self.groups = groups;
+    }
+
+    /// The status bar on pages other than the live view.
+    fn render_status(&mut self, ui: &MainWindow) {
+        let hint = if ui.get_page() == Page::Rewind {
+            match (
+                self.settings.record_history,
+                self.recorder.problem(),
+                self.recorder.store(),
+            ) {
+                (false, _, _) => "Recording is off. Turn it on in Settings.".to_string(),
+                (_, Some(problem), _) => format!("History is not being recorded: {problem}."),
+                (_, None, Some(store)) => format!(
+                    "Recording: the last hour every second, older history every minute · {} on disk",
+                    format::size(store.disk_bytes())
+                ),
+                (_, None, None) => "Opening the history…".to_string(),
+            }
+        } else {
+            "Press 1 for the live view.".to_string()
+        };
+        let left = self.message_or(&hint);
+        ui.set_status_left(left.into());
+        let processes = self.current.as_ref().map_or(0, |c| c.processes.len());
+        ui.set_status_right(format!("{processes} processes · {}", self.own_use()).into());
+    }
+
+    /// The latest result message, or `fallback` once it is old.
+    fn message_or(&self, fallback: &str) -> String {
+        match &self.message {
+            Some((text, at)) if at.elapsed() < MESSAGE_FOR => text.clone(),
+            _ => fallback.to_string(),
+        }
+    }
+
+    /// "Seismo 14 MB · 0.1%": what Seismo itself uses.
+    fn own_use(&self) -> String {
+        let me = std::process::id();
+        let mine = self
+            .all_groups
+            .iter()
+            .flat_map(|g| &g.members)
+            .find(|m| m.key.pid == me);
+        format!(
+            "Seismo {} · {}",
+            format::memory(mine.map_or(0, |m| m.memory)),
+            format::percent(mine.map_or(0.0, |m| m.cpu_percent))
+        )
+    }
+
+    fn render_rewind(&mut self, ui: &MainWindow) {
+        let icons = &mut self.icons;
+        let mut budget = ICONS_PER_UPDATE;
+        let mut lookup = |path: &str| cached_icon(icons, path, &mut budget);
+        self.rewind.render(
+            ui,
+            self.recorder.store(),
+            self.settings.record_history,
+            self.settings.retention_hours,
+            &mut lookup,
+        );
     }
 
     /// The selected row as a name and its processes; with `tree`, also everything they
@@ -283,6 +422,7 @@ impl State {
         };
         let plan = plan(&current.processes, &keys, &ctx);
         let d = end_task::dialog(&name, &plan, tree);
+        ui.set_dialog_kind("end".into());
         ui.set_dialog_title(d.title.into());
         ui.set_dialog_body(d.body.into());
         ui.set_dialog_details(d.details.into());
@@ -312,12 +452,46 @@ impl State {
         }
         self.message = Some((end_task::message(&name, outcome), Instant::now()));
         self.sample();
+        self.regroup();
         self.render(ui);
     }
 
     fn cancel_end(&mut self, ui: &MainWindow) {
         self.pending = None;
         ui.set_dialog_visible(false);
+    }
+
+    /// Asks before deleting the history.
+    fn request_clear_history(&mut self, ui: &MainWindow) {
+        let size = self
+            .recorder
+            .store()
+            .map(|s| format!(" ({})", format::size(s.disk_bytes())))
+            .unwrap_or_default();
+        ui.set_dialog_kind("clear".into());
+        ui.set_dialog_title("Delete the history?".into());
+        ui.set_dialog_body(
+            format!(
+                "Everything Rewind has recorded{size} and its events will be deleted. Recording goes on from now."
+            )
+            .into(),
+        );
+        ui.set_dialog_details("".into());
+        ui.set_dialog_caution("This cannot be undone.".into());
+        ui.set_dialog_confirm_text("Delete history".into());
+        ui.set_dialog_can_confirm(true);
+        ui.set_dialog_visible(true);
+    }
+
+    fn clear_history(&mut self, ui: &MainWindow) {
+        ui.set_dialog_visible(false);
+        let note = match self.recorder.clear() {
+            Ok(()) => "Deleted the history.".to_string(),
+            Err(e) => format!("Could not delete all of the history: {e}."),
+        };
+        self.rewind.go_live();
+        self.note(ui, note);
+        ui.set_history_note(self.recorder.note(self.settings.record_history).into());
     }
 
     /// Moves the selection with the arrow keys and scrolls it into view.
@@ -527,6 +701,29 @@ impl State {
         ui.set_status_left(text.as_str().into());
         self.message = Some((text, Instant::now()));
     }
+
+    /// Whether closing the window should keep Seismo running in the notification area.
+    fn stays_in_tray(&self) -> bool {
+        (self.settings.keep_in_tray || self.background) && self.tray.is_some()
+    }
+
+    /// Shows the icon when Seismo should have one, and removes it otherwise.
+    fn update_tray(&mut self) {
+        let want = self.settings.keep_in_tray || self.background;
+        if let Some(tray) = &mut self.tray {
+            if want {
+                let _ = tray.show();
+            } else {
+                tray.hide();
+            }
+        }
+    }
+
+    /// Stops recording and removes the icon, before quitting.
+    fn shut_down(&mut self) {
+        self.recorder.stop();
+        self.tray = None;
+    }
 }
 
 fn strip(
@@ -639,6 +836,29 @@ fn apply_theme(ui: &MainWindow, choice: ThemeChoice) {
     );
 }
 
+/// Shows the window (it may be hidden in the notification area) and brings it forward.
+fn show_window(ui: &MainWindow, state: &Rc<RefCell<State>>) {
+    let _ = ui.show();
+    ui.window().set_minimized(false);
+    instance::bring_to_front("Seismo");
+    state.borrow_mut().update_ui(ui);
+}
+
+/// Keeps the "Start with Windows" entry pointing at this exe if the exe it named is gone
+/// (Seismo was moved or reinstalled elsewhere).
+fn repair_autostart() {
+    let Some(command) = autostart::current() else {
+        return;
+    };
+    let named = command.split('"').nth(1).map(std::path::PathBuf::from);
+    if named.as_ref().is_some_and(|p| p.exists()) {
+        return;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = autostart::enable(&exe);
+    }
+}
+
 /// Writes start-up milestones, in ms since the process was created, to the file named by
 /// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
 fn startup_mark(label: &str) {
@@ -658,76 +878,289 @@ fn startup_mark(label: &str) {
 
 fn main() -> Result<(), slint::PlatformError> {
     startup_mark("main started");
+    let background = std::env::args().any(|a| a == autostart::BACKGROUND_ARG);
+    // One Seismo per session: a second start shows the running one and ends.
+    let Some(_instance) = instance::claim(INSTANCE_NAME) else {
+        if !background {
+            // The running Seismo may still be creating its window; try for 2 seconds.
+            for _ in 0..20 {
+                if instance::wake_running() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        return Ok(());
+    };
+
     let ui = MainWindow::new()?;
     startup_mark("window created");
+    ui.set_app_icon(app_icon::image(64));
     // Saved settings. SEISMO_THEME=light or dark overrides the saved theme for this run.
     let saved = Settings::load();
     ui.set_show_graphs(saved.show_graphs);
+    ui.set_record_history(saved.record_history);
+    ui.set_retention_index(
+        RETENTION_CHOICES
+            .iter()
+            .position(|h| *h == saved.retention_hours)
+            .unwrap_or(0) as i32,
+    );
+    ui.set_keep_in_tray(saved.keep_in_tray);
+    ui.set_start_with_windows(autostart::current().is_some());
     let theme = match std::env::var("SEISMO_THEME").as_deref() {
         Ok("light") => ThemeChoice::Light,
         Ok("dark") => ThemeChoice::Dark,
         _ => saved.theme,
     };
     apply_theme(&ui, theme);
+    // SEISMO_PAGE opens another page first, for screenshots and measurements.
+    match std::env::var("SEISMO_PAGE").as_deref() {
+        Ok("rewind") => ui.set_page(Page::Rewind),
+        Ok("settings") => ui.set_page(Page::Settings),
+        _ => {}
+    }
 
-    let weak = ui.as_weak();
-    ui.on_settings_changed(move || {
-        let Some(ui) = weak.upgrade() else { return };
-        let theme = match ui.get_theme_choice().as_str() {
-            "light" => ThemeChoice::Light,
-            "dark" => ThemeChoice::Dark,
-            _ => ThemeChoice::System,
-        };
-        apply_theme(&ui, theme);
-        Settings {
-            show_graphs: ui.get_show_graphs(),
-            theme,
-        }
-        .save();
-    });
-
-    let state = Rc::new(RefCell::new(State::new()));
+    let state = Rc::new(RefCell::new(State::new(saved, background)));
     {
         let s = state.borrow();
         ui.set_rows(ModelRc::from(s.rows.clone()));
         ui.set_strips(ModelRc::from(s.strips.clone()));
         ui.set_details(ModelRc::from(s.details.clone()));
+        s.rewind.bind(&ui);
     }
     // The first frame shows real rows: one sample now, rates from the next one.
     {
         let mut s = state.borrow_mut();
         s.sample();
+        s.regroup();
         startup_mark("first sample taken");
         s.render(&ui);
         startup_mark("first rows set");
     }
     Timer::single_shot(Duration::ZERO, || startup_mark("event loop running"));
 
-    // Friendly app names and service names need a process handle per app, about 30 ms in
-    // total, so they are looked up after the window is on screen.
+    // After the first frame: friendly app names (about 30 ms), the history (it reads the
+    // recorded files once), the tray icon and the start-up entry check.
     let weak = ui.as_weak();
     let st = state.clone();
     Timer::single_shot(Duration::from_millis(300), move || {
-        let mut s = st.borrow_mut();
-        if let Some(snapshot) = s.current.clone() {
-            s.collector.refresh_labels(&snapshot);
+        let Some(ui) = weak.upgrade() else { return };
+        {
+            let mut s = st.borrow_mut();
+            if let Some(snapshot) = s.current.clone() {
+                s.collector.refresh_labels(&snapshot);
+            }
+            s.regroup();
+            if s.settings.record_history {
+                let hours = s.settings.retention_hours;
+                s.recorder.start(hours);
+            }
+            startup_mark("history opened");
         }
-        if let Some(ui) = weak.upgrade() {
-            s.render(&ui);
+        let icon_size = small_icon_size();
+        let weak = ui.as_weak();
+        let st2 = st.clone();
+        let tray = Tray::new(
+            &app_icon::draw(icon_size),
+            icon_size,
+            "Seismo: recording CPU, memory and GPU",
+            move |event| {
+                // The icon's messages arrive inside Windows' message handling, perhaps
+                // with a menu open: act on them a moment later, from the event loop.
+                let weak = weak.clone();
+                let st = st2.clone();
+                Timer::single_shot(Duration::ZERO, move || {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match event {
+                        TrayEvent::Open => show_window(&ui, &st),
+                        TrayEvent::Quit => {
+                            st.borrow_mut().shut_down();
+                            let _ = slint::quit_event_loop();
+                        }
+                    }
+                });
+            },
+        );
+        {
+            let mut s = st.borrow_mut();
+            s.tray = tray.ok();
+            s.update_tray();
+            s.update_ui(&ui);
         }
+        repair_autostart();
     });
 
     let weak = ui.as_weak();
     let st = state.clone();
     let ticker = Timer::default();
     ticker.start(TimerMode::Repeated, Duration::from_secs(1), move || {
-        let mut s = st.borrow_mut();
-        s.sample();
-        if let Some(snapshot) = s.current.clone() {
-            s.collector.refresh_labels(&snapshot);
-        }
         if let Some(ui) = weak.upgrade() {
-            s.render(&ui);
+            st.borrow_mut().tick(&ui);
+        }
+    });
+
+    // Closing the window keeps Seismo recording in the notification area, if it has an
+    // icon there; otherwise it quits.
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.window().on_close_requested(move || {
+        let mut s = st.borrow_mut();
+        if s.stays_in_tray() {
+            if !s.settings.tray_note_shown {
+                if let Some(tray) = &s.tray {
+                    tray.notify(
+                        "Seismo is still recording",
+                        "It keeps the history for Rewind from here. Right-click the icon to quit.",
+                    );
+                }
+                s.settings.tray_note_shown = true;
+                s.settings.save();
+            }
+            if let Some(ui) = weak.upgrade() {
+                ui.set_dialog_visible(false);
+                s.pending = None;
+            }
+            return CloseRequestResponse::HideWindow;
+        }
+        s.shut_down();
+        let _ = slint::quit_event_loop();
+        CloseRequestResponse::HideWindow
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_settings_changed(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut s = st.borrow_mut();
+        let theme = match ui.get_theme_choice().as_str() {
+            "light" => ThemeChoice::Light,
+            "dark" => ThemeChoice::Dark,
+            _ => ThemeChoice::System,
+        };
+        apply_theme(&ui, theme);
+        let hours = RETENTION_CHOICES
+            .get(ui.get_retention_index().max(0) as usize)
+            .copied()
+            .unwrap_or(24);
+        let record = ui.get_record_history();
+        if record && !s.settings.record_history {
+            s.recorder.start(hours);
+        } else if !record && s.settings.record_history {
+            s.recorder.stop();
+        }
+        if hours != s.settings.retention_hours {
+            s.recorder.set_retention(hours);
+        }
+        s.settings.show_graphs = ui.get_show_graphs();
+        s.settings.theme = theme;
+        s.settings.record_history = record;
+        s.settings.retention_hours = hours;
+        s.settings.keep_in_tray = ui.get_keep_in_tray();
+        s.settings.save();
+        s.update_tray();
+        ui.set_history_note(s.recorder.note(record).into());
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_start_with_windows_toggled(move |on| {
+        let Some(ui) = weak.upgrade() else { return };
+        let result = if on {
+            std::env::current_exe()
+                .map_err(|e| e.to_string())
+                .and_then(|exe| autostart::enable(&exe).map_err(|e| e.message()))
+        } else {
+            autostart::disable().map_err(|e| e.message())
+        };
+        ui.set_start_with_windows(autostart::current().is_some());
+        let note = match (result, on) {
+            (Ok(()), true) => {
+                "Seismo will start in the notification area when you sign in.".to_string()
+            }
+            (Ok(()), false) => "Seismo will no longer start with Windows.".to_string(),
+            (Err(e), _) => format!("Could not change the startup entry: {e}."),
+        };
+        st.borrow_mut().note(&ui, note);
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_clear_history_requested(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().request_clear_history(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_clear_history_confirmed(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().clear_history(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_page_changed(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().update_ui(&ui);
+        }
+    });
+
+    // Rewind.
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_scrub(move |x| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.scrub(x);
+            s.render_rewind(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_step(move |direction, big| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.step(direction, big);
+            s.render_rewind(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_jump_event(move |direction| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.jump(direction);
+            s.render_rewind(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_pick_event(move |i| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.pick(i.max(0) as usize);
+            s.render_rewind(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_go_live(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.go_live();
+            s.render_rewind(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_rewind_choose_span(move |i| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.rewind.choose_span(i.max(0) as usize);
+            s.render_rewind(&ui);
         }
     });
 
@@ -821,5 +1254,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
-    ui.run()
+    // Started at sign-in: record without a window until the icon is clicked.
+    if !background {
+        ui.show()?;
+    }
+    slint::run_event_loop_until_quit()?;
+    state.borrow_mut().shut_down();
+    drop(ticker);
+    Ok(())
 }

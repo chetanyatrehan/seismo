@@ -135,7 +135,7 @@ component HeaderCell inherits Rectangle {
 }
 
 // A number on its heat shading, like Task Manager's columns.
-component HeatCell inherits Rectangle {
+export component HeatCell inherits Rectangle {
     in property <string> text;
     in property <float> heat;
     in property <bool> hot;

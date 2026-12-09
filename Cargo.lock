@@ -3667,6 +3667,7 @@ version = "0.1.0"
 dependencies = [
  "seismo-collect",
  "seismo-core",
+ "seismo-history",
  "slint",
  "slint-build",
 ]

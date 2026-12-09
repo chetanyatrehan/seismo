@@ -3,8 +3,9 @@ import { Strip } from "strip.slint";
 import { Rail, Page } from "rail.slint";
 import { AppTable, Row, Column } from "table.slint";
 import { Btn, ConfirmDialog, Switch, Choice } from "controls.slint";
+import { RewindPage, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow } from "rewind.slint";
 
-export { Row, Column, Page, Theme }
+export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow }
 
 // One labelled value in the details pane.
 export struct Field {
@@ -103,6 +104,9 @@ export component MainWindow inherits Window {
     default-font-size: 13px;
 
     in-out property <Page> page: Page.live;
+    // Seismo's own icon, for the title bar and the taskbar.
+    in property <image> app-icon;
+    icon: root.app-icon;
     in property <string> clock;
     in property <[StripData]> strips;
     in property <[Row]> rows;
@@ -112,7 +116,8 @@ export component MainWindow inherits Window {
     in property <string> status-left;
     in property <string> status-right;
 
-    // The end-task confirmation.
+    // The confirmation dialog: "end" to end apps, "clear" to delete the history.
+    in property <string> dialog-kind: "end";
     in property <bool> dialog-visible;
     in property <string> dialog-title;
     in property <string> dialog-body;
@@ -130,7 +135,44 @@ export component MainWindow inherits Window {
     // "light" or "dark".
     in-out property <bool> show-graphs: true;
     in-out property <string> theme-choice: "system";
+    // History and background recording.
+    in-out property <bool> record-history: true;
+    // 0 = 24 hours, 1 = 3 days, 2 = 7 days.
+    in-out property <int> retention-index: 0;
+    in-out property <bool> keep-in-tray: true;
+    in-out property <bool> start-with-windows: false;
+    in property <string> history-note;
     callback settings-changed();
+    callback start-with-windows-toggled(bool);
+    callback clear-history-requested();
+    callback clear-history-confirmed();
+
+    // Rewind.
+    in property <[ChannelData]> rewind-channels;
+    in property <[GapData]> rewind-gaps;
+    in property <[MarkData]> rewind-marks;
+    in property <[PickData]> rewind-picks;
+    in property <float> rewind-cursor: -1;
+    in property <bool> rewind-live: true;
+    in property <string> rewind-at;
+    in property <string> rewind-resolution;
+    in property <string> rewind-summary;
+    in property <string> rewind-empty;
+    in property <[MomentRow]> rewind-moment;
+    in property <[EventRow]> rewind-events;
+    in property <string> rewind-events-note;
+    in property <[string]> rewind-spans: ["1 h", "6 h", "24 h"];
+    in property <int> rewind-span: 2;
+    callback rewind-scrub(float);
+    callback rewind-choose-span(int);
+    callback rewind-go-live();
+    callback rewind-pick-event(int);
+    // Move the cursor by samples (with big, by minutes), or to the previous or next event.
+    callback rewind-step(int, bool);
+    callback rewind-jump-event(int);
+    // The page changed, so Rust can fill a page as soon as it is shown.
+    callback page-changed();
+    changed page => { root.page-changed(); }
 
     // The details pane for the selected app or process.
     in-out property <bool> details-visible;
@@ -168,6 +210,15 @@ export component MainWindow inherits Window {
         // typing in the filter box, and Enter there jumps to the list.
         capture-key-pressed(event) => {
             if (root.dialog-visible) { return reject; }
+            if (root.page == Page.rewind) {
+                if (event.text == Key.LeftArrow) { root.rewind-step(-1, event.modifiers.shift); return accept; }
+                if (event.text == Key.RightArrow) { root.rewind-step(1, event.modifiers.shift); return accept; }
+                if (event.text == "[") { root.rewind-jump-event(-1); return accept; }
+                if (event.text == "]") { root.rewind-jump-event(1); return accept; }
+                if (event.text == Key.Escape) { root.rewind-go-live(); return accept; }
+                return reject;
+            }
+            if (root.page != Page.live) { return reject; }
             if (event.text == Key.UpArrow) { root.move-selection(-1); return accept; }
             if (event.text == Key.DownArrow) { root.move-selection(1); return accept; }
             if (event.text == Key.Return && filter.focused) {
@@ -187,6 +238,18 @@ export component MainWindow inherits Window {
                 if (event.text == Key.Escape) {
                     root.cancel-end();
                     return accept;
+                }
+                return reject;
+            }
+            // Off the live view, only the page keys work.
+            if (root.page != Page.live) {
+                if (!event.modifiers.control && !event.modifiers.alt) {
+                    if (event.text == "1") { root.page = Page.live; return accept; }
+                    if (event.text == "2") { root.page = Page.rewind; return accept; }
+                    if (event.text == "3") { root.page = Page.startup; return accept; }
+                    if (event.text == "4") { root.page = Page.why; return accept; }
+                    if (event.text == "5") { root.page = Page.ports; return accept; }
+                    if (event.text == "6") { root.page = Page.services; return accept; }
                 }
                 return reject;
             }
@@ -342,15 +405,41 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if root.page == Page.rewind: Placeholder { width: parent.width; height: parent.height; title: "Rewind"; text: "A 24-hour timeline of what used your CPU, memory and GPU. Coming in milestone 2."; }
+                if root.page == Page.rewind: RewindPage {
+                    width: parent.width;
+                    height: parent.height;
+                    channels: root.rewind-channels;
+                    gaps: root.rewind-gaps;
+                    marks: root.rewind-marks;
+                    picks: root.rewind-picks;
+                    cursor: root.rewind-cursor;
+                    live: root.rewind-live;
+                    at: root.rewind-at;
+                    resolution: root.rewind-resolution;
+                    summary: root.rewind-summary;
+                    empty: root.rewind-empty;
+                    moment: root.rewind-moment;
+                    events: root.rewind-events;
+                    events-note: root.rewind-events-note;
+                    spans: root.rewind-spans;
+                    span: root.rewind-span;
+                    scrub(x) => { root.rewind-scrub(x); }
+                    choose-span(i) => { root.rewind-choose-span(i); }
+                    go-live => { root.rewind-go-live(); }
+                    pick-event(i) => { root.rewind-pick-event(i); }
+                }
                 if root.page == Page.startup: Placeholder { width: parent.width; height: parent.height; title: "Startup"; text: "Boot and sign-in times, and which apps slowed them. Coming in milestone 3."; }
                 if root.page == Page.why: Placeholder { width: parent.width; height: parent.height; title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
                 if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
                 if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
                 if root.page == Page.alerts: Placeholder { width: parent.width; height: parent.height; title: "Alerts"; text: "Quiet notifications when an app uses a resource for a long time. Off by default. Coming in milestone 4."; }
-                if root.page == Page.settings: VerticalLayout {
+                // Settings scroll when the window is too short for them.
+                if root.page == Page.settings: Flickable {
                     width: parent.width;
                     height: parent.height;
+                    content-height: max(self.height, settings-page.preferred-height);
+                    settings-page := VerticalLayout {
+                    width: parent.width;
                     padding: 20px;
                     spacing: 14px;
                     alignment: start;
@@ -398,7 +487,96 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                    Text { text: "History and background"; font-family: Theme.display; font-size: 15px; font-weight: 600; color: Theme.ink; }
+                    Rectangle {
+                        background: Theme.sheet;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        border-radius: 4px;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 16px;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Record history"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "Every second, Seismo saves CPU, memory and GPU and the busiest apps, for Rewind. Only on this PC; nothing is sent anywhere."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Switch {
+                                    on: root.record-history;
+                                    label: "Record history";
+                                    toggled(on) => {
+                                        root.record-history = on;
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Keep history for"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "The last hour keeps every second; older history keeps one summary per minute. A shorter choice deletes the older history at once."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Choice {
+                                    options: ["24 hours", "3 days", "7 days"];
+                                    selected: root.retention-index;
+                                    chosen(i) => {
+                                        root.retention-index = i;
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Keep recording when the window is closed"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "Seismo stays in the notification area next to the clock. Right-click its icon there to quit."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Switch {
+                                    on: root.keep-in-tray;
+                                    label: "Keep recording when the window is closed";
+                                    toggled(on) => {
+                                        root.keep-in-tray = on;
+                                        root.settings-changed();
+                                    }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Start with Windows"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: "Start in the notification area when you sign in, so the history has no gaps. Adds Seismo to your startup apps; no admin rights needed."; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Switch {
+                                    on: root.start-with-windows;
+                                    label: "Start with Windows";
+                                    toggled(on) => { root.start-with-windows-toggled(on); }
+                                }
+                            }
+                            Rectangle { height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Delete history"; color: Theme.ink; font-weight: 600; }
+                                    Text { text: root.history-note; color: Theme.ink-2; wrap: word-wrap; }
+                                }
+                                Btn {
+                                    text: "Delete history";
+                                    clicked => { root.clear-history-requested(); }
+                                }
+                            }
+                        }
+                    }
                     Text { text: "Settings are saved in %APPDATA%\\Seismo\\settings.ini."; font-size: 12px; color: Theme.ink-2; }
+                    }
                 }
                 }
             }
@@ -428,7 +606,13 @@ export component MainWindow inherits Window {
         caution: root.dialog-caution;
         confirm-text: root.dialog-confirm-text;
         can-confirm: root.dialog-can-confirm;
-        confirm => { root.confirm-end(); }
+        confirm => {
+            if (root.dialog-kind == "clear") {
+                root.clear-history-confirmed();
+            } else {
+                root.confirm-end();
+            }
+        }
         cancel => { root.cancel-end(); }
     }
 

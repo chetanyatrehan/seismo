@@ -14,9 +14,9 @@ pub const HISTORY: usize = 60;
 const HOT_CPU: f64 = 25.0;
 
 /// Load at which a cell's heat shading is at full strength.
-const FULL_CPU: f64 = 25.0;
-const FULL_MEMORY_SHARE: f64 = 0.10;
-const FULL_GPU: f64 = 50.0;
+pub const FULL_CPU: f64 = 25.0;
+pub const FULL_MEMORY_SHARE: f64 = 0.10;
+pub const FULL_GPU: f64 = 50.0;
 
 /// One table line, before it is handed to Slint.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +79,7 @@ pub struct Context<'a> {
     pub total_memory: u64,
 }
 
-fn heat(value: f64, full: f64) -> f32 {
+pub fn heat(value: f64, full: f64) -> f32 {
     if full <= 0.0 {
         0.0
     } else {

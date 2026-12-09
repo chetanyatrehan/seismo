@@ -1,0 +1,525 @@
+import { Theme, Label, Num } from "theme.slint";
+import { Btn, Choice } from "controls.slint";
+import { HeatCell } from "table.slint";
+
+// One channel of the drum chart: CPU, memory or GPU.
+export struct ChannelData {
+    label: string,
+    // 0 = CPU, 1 = memory, 2 = GPU: picks the colour.
+    metric: int,
+    // SVG path commands in a 1000 x 100 view box: the average as a line, and the peaks
+    // as a filled band.
+    line: string,
+    band: string,
+    // The value at the cursor, for example "34%".
+    value: string,
+}
+
+// A stretch of time with nothing recorded, as fractions of the width.
+export struct GapData {
+    x0: float,
+    x1: float,
+}
+
+// A mark on the time ruler. Minor marks have no label.
+export struct MarkData {
+    x: float,
+    label: string,
+}
+
+// An event on the chart, drawn like a pick on a seismogram.
+export struct PickData {
+    x: float,
+    label: string,
+    selected: bool,
+    // Which of two label rows, so labels next to each other do not overlap.
+    row: int,
+    // The label goes to the left of the line, near the right edge.
+    flip: bool,
+}
+
+export struct EventRow {
+    when: string,
+    title: string,
+    detail: string,
+    duration: string,
+    selected: bool,
+}
+
+export struct MomentRow {
+    title: string,
+    subtitle: string,
+    cpu: string,
+    cpu-heat: float,
+    memory: string,
+    mem-heat: float,
+    gpu: string,
+    gpu-heat: float,
+    icon: image,
+    has-icon: bool,
+}
+
+// The recorded chart: three channels on ruled paper, the time ruler, event picks, and the
+// cursor. Click or drag to move the cursor.
+component Drum inherits Rectangle {
+    in property <[ChannelData]> channels;
+    in property <[GapData]> gaps;
+    in property <[MarkData]> marks;
+    in property <[PickData]> picks;
+    // The cursor, 0 to 1 across the chart.
+    in property <float> cursor;
+    callback scrub(float);
+
+    property <length> label-width: 88px;
+    property <length> right-pad: 16px;
+    property <length> top-pad: 36px;
+    property <length> ruler-height: 26px;
+    property <length> gap: 8px;
+    property <length> channel-height: (plot.height - 2 * root.gap) / 3;
+
+    background: Theme.sheet;
+    border-width: 1px;
+    border-color: Theme.rule-strong;
+    border-radius: 4px;
+    accessible-role: groupbox;
+    accessible-label: "Recorded CPU, memory and GPU. Click or drag to move the cursor; use the arrow keys for one sample, Shift for more.";
+
+    // Channel names and the value at the cursor.
+    for c[i] in root.channels: VerticalLayout {
+        x: 12px;
+        y: root.top-pad + i * (root.channel-height + root.gap);
+        width: root.label-width - 16px;
+        height: root.channel-height;
+        alignment: center;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 2px;
+                background: Theme.metric(c.metric);
+            }
+            Label { text: c.label; }
+        }
+        Num { text: c.value; font-size: 15px; font-weight: 600; }
+    }
+
+    plot := Rectangle {
+        x: root.label-width;
+        y: root.top-pad;
+        width: parent.width - root.label-width - root.right-pad;
+        height: parent.height - root.top-pad - root.ruler-height - 6px;
+
+        for c[i] in root.channels: Rectangle {
+            y: i * (root.channel-height + root.gap);
+            height: root.channel-height;
+            border-width: 1px;
+            border-color: Theme.rule-strong;
+            clip: true;
+            // The ruled paper: a fine grid, every 4th line darker.
+            for m in root.marks: Rectangle {
+                x: m.x * parent.width;
+                width: 1px;
+                background: m.label != "" ? Theme.rule : Theme.rule-fine;
+            }
+            for k in 3: Rectangle {
+                y: parent.height * (k + 1) / 4;
+                height: 1px;
+                background: k == 1 ? Theme.rule : Theme.rule-fine;
+            }
+            // Nothing recorded here.
+            for g in root.gaps: Rectangle {
+                x: g.x0 * parent.width;
+                width: max(1px, (g.x1 - g.x0) * parent.width);
+                background: Theme.rule-fine.with-alpha(0.7);
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 100;
+                fit: fill;
+                commands: c.band;
+                fill: Theme.metric(c.metric).with-alpha(Theme.dark ? 0.22 : 0.16);
+                stroke-width: 0px;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 1000;
+                viewbox-height: 100;
+                fit: fill;
+                commands: c.line;
+                stroke: Theme.metric(c.metric);
+                stroke-width: 1.25px;
+            }
+        }
+
+        // "not recorded" on wide gaps, in the middle channel.
+        for g in root.gaps: Num {
+            x: g.x0 * parent.width;
+            y: root.channel-height + root.gap;
+            width: (g.x1 - g.x0) * parent.width;
+            height: root.channel-height;
+            visible: self.width > 90px;
+            text: "not recorded";
+            font-family: Theme.mono;
+            font-size: 11px;
+            color: Theme.ink-3;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        // Event picks: a line through all channels, with its label above.
+        for p in root.picks: Rectangle {
+            x: p.x * parent.width;
+            y: -(root.top-pad - 6px - p.row * 13px);
+            width: p.selected ? 1.5px : 1px;
+            height: parent.height - self.y;
+            background: p.selected ? Theme.red : Theme.ink-3.with-alpha(0.7);
+        }
+
+        // The cursor.
+        Rectangle {
+            x: root.cursor * parent.width - 1px;
+            width: 2px;
+            background: Theme.red;
+            visible: root.cursor >= 0;
+        }
+
+        TouchArea {
+            mouse-cursor: crosshair;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    root.scrub(clamp(self.mouse-x / self.width, 0, 1));
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.scrub(clamp(self.mouse-x / self.width, 0, 1));
+                }
+            }
+        }
+    }
+
+    for p in root.picks: Text {
+        x: plot.x + p.x * plot.width + (p.flip ? -self.width - 5px : 5px);
+        y: 4px + p.row * 13px;
+        width: 140px;
+        horizontal-alignment: p.flip ? right : left;
+        text: p.label;
+        font-family: Theme.mono;
+        font-size: 10.5px;
+        color: p.selected ? Theme.red : Theme.ink-2;
+    }
+
+    // The cursor's handle under the chart.
+    Path {
+        x: plot.x + root.cursor * plot.width - 5px;
+        y: plot.y + plot.height + 1px;
+        width: 10px;
+        height: 6px;
+        visible: root.cursor >= 0;
+        viewbox-width: 10;
+        viewbox-height: 6;
+        commands: "M0 6 L5 0 L10 6 Z";
+        fill: Theme.red;
+    }
+
+    // The time ruler.
+    for m in root.marks: Rectangle {
+        x: plot.x + m.x * plot.width;
+        y: plot.y + plot.height;
+        width: 1px;
+        height: m.label != "" ? 6px : 3px;
+        background: Theme.ink-2;
+    }
+    for m in root.marks: Num {
+        x: plot.x + m.x * plot.width - 40px;
+        y: plot.y + plot.height + 8px;
+        width: 80px;
+        visible: m.label != "";
+        text: m.label;
+        font-family: Theme.mono;
+        font-size: 10.5px;
+        color: Theme.ink-2;
+        horizontal-alignment: center;
+    }
+}
+
+component Panel inherits Rectangle {
+    background: Theme.sheet;
+    border-width: 1px;
+    border-color: Theme.rule-strong;
+    border-radius: 4px;
+    clip: true;
+}
+
+component MomentRowView inherits Rectangle {
+    in property <MomentRow> data;
+    height: 30px;
+    accessible-role: list-item;
+    accessible-label: root.data.title + ", CPU " + root.data.cpu + ", memory " + root.data.memory + ", GPU " + root.data.gpu;
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 0px;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            Rectangle {
+                width: 16px;
+                Image {
+                    source: root.data.icon;
+                    width: 16px;
+                    height: 16px;
+                    visible: root.data.has-icon;
+                }
+                Image {
+                    source: @image-url("icons/browser.svg");
+                    width: 16px;
+                    colorize: Theme.ink-2;
+                    visible: !root.data.has-icon;
+                }
+            }
+            Text {
+                text: root.data.title;
+                color: Theme.ink;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Num {
+                text: root.data.subtitle;
+                font-size: 11.5px;
+                color: Theme.ink-2;
+                vertical-alignment: center;
+            }
+            Rectangle { width: 4px; }
+        }
+        HeatCell { width: 76px; text: root.data.cpu; heat: root.data.cpu-heat; }
+        HeatCell { width: 96px; text: root.data.memory; heat: root.data.mem-heat; }
+        HeatCell { width: 70px; text: root.data.gpu; heat: root.data.gpu-heat; }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
+}
+
+component EventRowView inherits Rectangle {
+    in property <EventRow> data;
+    callback clicked;
+    height: 34px;
+    background: root.data.selected ? Theme.red.with-alpha(Theme.dark ? 0.14 : 0.08) : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.data.when + ", " + root.data.title + ", " + root.data.detail + ", " + root.data.duration;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0;
+        width: 2px;
+        background: Theme.red;
+        visible: root.data.selected;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        Num {
+            text: root.data.when;
+            width: 128px;
+            font-family: Theme.mono;
+            font-size: 12px;
+            color: root.data.selected ? Theme.red : Theme.ink-2;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            Text { text: root.data.title; color: Theme.ink; font-weight: 600; vertical-alignment: center; }
+            Text { text: root.data.detail; color: Theme.ink-2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        }
+        Num {
+            text: root.data.duration;
+            font-family: Theme.mono;
+            font-size: 12px;
+            color: Theme.ink-2;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.rule-fine; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The Rewind page.
+export component RewindPage inherits Rectangle {
+    in property <[ChannelData]> channels;
+    in property <[GapData]> gaps;
+    in property <[MarkData]> marks;
+    in property <[PickData]> picks;
+    in property <float> cursor;
+    in property <bool> live;
+    in property <string> at;
+    in property <string> resolution;
+    in property <string> summary;
+    in property <string> empty;
+    in property <[MomentRow]> moment;
+    in property <[EventRow]> events;
+    in property <string> events-note;
+    in property <[string]> spans;
+    in property <int> span;
+
+    callback scrub(float);
+    callback choose-span(int);
+    callback go-live();
+    callback pick-event(int);
+
+    VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 12px;
+        padding-bottom: 14px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 14px;
+            height: 32px;
+            Text { text: "Rewind"; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+            Num { text: root.at; font-size: 12px; color: root.live ? Theme.ink-2 : Theme.red; }
+            Rectangle { horizontal-stretch: 1; }
+            Choice {
+                y: 1px;
+                options: root.spans;
+                selected: root.span;
+                option-width: 56px;
+                chosen(i) => { root.choose-span(i); }
+            }
+            Btn {
+                y: 1px;
+                text: "Back to live";
+                enabled: !root.live;
+                clicked => { root.go-live(); }
+            }
+        }
+
+        Drum {
+            vertical-stretch: 3;
+            min-height: 220px;
+            channels: root.channels;
+            gaps: root.gaps;
+            marks: root.marks;
+            picks: root.picks;
+            cursor: root.cursor;
+            scrub(x) => { root.scrub(x); }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 2;
+            min-height: 150px;
+            spacing: 12px;
+
+            Panel {
+                horizontal-stretch: 135;
+                VerticalLayout {
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 9px;
+                        padding-bottom: 7px;
+                        spacing: 10px;
+                        Label { text: "AT"; }
+                        Num { text: root.at; font-weight: 600; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Num { text: root.resolution; font-size: 11.5px; color: Theme.ink-2; vertical-alignment: center; }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule-strong; }
+                    if root.summary != "": HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 7px;
+                        padding-bottom: 7px;
+                        Text {
+                            text: root.summary;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if root.summary != "": Rectangle { height: 1px; background: Theme.rule; }
+                    HorizontalLayout {
+                        height: 24px;
+                        padding-left: 10px;
+                        Label { text: "NAME"; horizontal-stretch: 1; }
+                        Label { text: "CPU"; width: 76px; horizontal-alignment: right; }
+                        Label { text: "MEMORY"; width: 96px; horizontal-alignment: right; }
+                        Label { text: "GPU"; width: 70px; horizontal-alignment: right; }
+                        Rectangle { width: 10px; }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    if root.empty != "": HorizontalLayout {
+                        vertical-stretch: 1;
+                        padding: 12px;
+                        Text {
+                            text: root.empty;
+                            color: Theme.ink-2;
+                            wrap: word-wrap;
+                            vertical-alignment: top;
+                        }
+                    }
+                    if root.empty == "": Flickable {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            for r in root.moment: MomentRowView { data: r; }
+                        }
+                    }
+                }
+            }
+
+            Panel {
+                horizontal-stretch: 100;
+                VerticalLayout {
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 9px;
+                        padding-bottom: 7px;
+                        spacing: 10px;
+                        Label { text: "EVENTS"; }
+                        Num { text: root.events-note; font-size: 12px; color: Theme.ink-2; vertical-alignment: center; }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule-strong; }
+                    if root.events.length == 0: HorizontalLayout {
+                        vertical-stretch: 1;
+                        padding: 12px;
+                        Text {
+                            text: "No events. An event is marked when CPU, memory or GPU stays at 90% or more for 30 seconds.";
+                            color: Theme.ink-2;
+                            wrap: word-wrap;
+                            vertical-alignment: top;
+                        }
+                    }
+                    if root.events.length > 0: Flickable {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            for e[i] in root.events: EventRowView {
+                                data: e;
+                                clicked => { root.pick-event(i); }
+                            }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        height: 28px;
+                        spacing: 14px;
+                        Num { text: "← → 1 sample"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                        Num { text: "Shift: more"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                        Num { text: "[ ] events"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                        Num { text: "Esc live"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
