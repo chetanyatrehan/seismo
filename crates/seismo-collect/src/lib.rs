@@ -17,14 +17,18 @@ pub mod autostart;
 pub mod desktop;
 pub mod details;
 pub mod devices;
+pub mod eventlog;
 pub mod icons;
 pub mod instance;
 pub mod pdh;
 pub mod priority;
 pub mod processes;
+pub mod registry;
 pub mod services;
 pub mod shell;
+pub mod startup;
 pub mod system;
+pub mod tasks;
 pub mod tray;
 
 pub use collector::Collector;

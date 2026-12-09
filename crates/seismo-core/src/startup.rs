@@ -294,6 +294,38 @@ fn ansiz(b: &[u8], at: usize) -> Option<String> {
     Some(rest[..end].iter().map(|&c| char::from(c)).collect())
 }
 
+/// The ways to ask Windows for a Store app's display name, most likely first. Package
+/// manifests write it as `ms-resource:Key`, `ms-resource:/Path/Key` or a full
+/// `ms-resource://Package/Path/Key`; Windows resolves `@{FullName?ms-resource://...}`.
+pub fn resource_candidates(display_name: &str, full_name: &str, package_name: &str) -> Vec<String> {
+    if display_name.starts_with('@') {
+        return vec![display_name.to_string()];
+    }
+    let Some(rest) = display_name.strip_prefix("ms-resource:") else {
+        return Vec::new();
+    };
+    let wrap = |uri: String| format!("@{{{full_name}?{uri}}}");
+    if rest.starts_with("//") {
+        return vec![wrap(display_name.to_string())];
+    }
+    if let Some(path) = rest.strip_prefix('/') {
+        return vec![wrap(format!("ms-resource://{package_name}/{path}"))];
+    }
+    vec![
+        wrap(format!("ms-resource://{package_name}/Resources/{rest}")),
+        wrap(format!("ms-resource://{package_name}/{rest}")),
+    ]
+}
+
+/// A scheduled task's name without the user's security ID that some apps add, for
+/// example `OneDrive Startup Task-S-1-5-21-...-1001` becomes `OneDrive Startup Task`.
+pub fn task_display_name(name: &str) -> String {
+    match name.find("-S-1-5-") {
+        Some(i) if i > 0 => name[..i].trim().to_string(),
+        _ => name.to_string(),
+    }
+}
+
 /// The folder in Task Scheduler that holds Seismo's tasks.
 pub const DELAY_FOLDER: &str = "Seismo";
 /// The text in each delay task that marks it as Seismo's, followed by the entry's ID.
@@ -642,6 +674,31 @@ mod tests {
         let com =
             r#"<Task><Triggers><LogonTrigger/></Triggers><Actions><ComHandler/></Actions></Task>"#;
         assert_eq!(read_logon_task(com).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn store_name_lookups() {
+        let full = "Microsoft.Todos_2.1.0.0_x64__8wekyb3d8bbwe";
+        assert_eq!(
+            resource_candidates("ms-resource:app_name_ms_todo", full, "Microsoft.Todos"),
+            vec![
+                "@{Microsoft.Todos_2.1.0.0_x64__8wekyb3d8bbwe?ms-resource://Microsoft.Todos/Resources/app_name_ms_todo}",
+                "@{Microsoft.Todos_2.1.0.0_x64__8wekyb3d8bbwe?ms-resource://Microsoft.Todos/app_name_ms_todo}",
+            ]
+        );
+        assert_eq!(
+            resource_candidates("ms-resource://X.Y/Res/AppName", full, "X.Y"),
+            vec!["@{Microsoft.Todos_2.1.0.0_x64__8wekyb3d8bbwe?ms-resource://X.Y/Res/AppName}"]
+        );
+        assert_eq!(
+            resource_candidates("Plain Name", full, "X"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            task_display_name("OneDrive Startup Task-S-1-5-21-3039545539-1001"),
+            "OneDrive Startup Task"
+        );
+        assert_eq!(task_display_name("VendorTask"), "VendorTask");
     }
 
     #[test]
