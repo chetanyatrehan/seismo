@@ -4,8 +4,9 @@ import { Rail, Page } from "rail.slint";
 import { AppTable, Row, Column } from "table.slint";
 import { Btn, ConfirmDialog, Switch, Choice } from "controls.slint";
 import { RewindPage, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow } from "rewind.slint";
+import { StartupPage, FigureData, BarData, EntryData } from "startup.slint";
 
-export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow }
+export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow, FigureData, BarData, EntryData }
 
 // One labelled value in the details pane.
 export struct Field {
@@ -170,6 +171,24 @@ export component MainWindow inherits Window {
     // Move the cursor by samples (with big, by minutes), or to the previous or next event.
     callback rewind-step(int, bool);
     callback rewind-jump-event(int);
+    // Startup.
+    in property <bool> startup-loading: true;
+    in property <bool> startup-busy;
+    in property <string> startup-title;
+    in property <string> startup-position;
+    in property <bool> startup-has-earlier;
+    in property <bool> startup-has-later;
+    in property <[FigureData]> startup-figures;
+    in property <[BarData]> startup-bars;
+    in property <[MarkData]> startup-marks;
+    in property <float> startup-gap: -1;
+    in property <string> startup-gap-label;
+    in property <[EntryData]> startup-rows;
+    in property <string> startup-summary;
+    callback startup-step(int);
+    // A button in the entries table: ("run-user:OneDrive", "switch" or "delay").
+    callback startup-act(string, string);
+
     // The page changed, so Rust can fill a page as soon as it is shown.
     callback page-changed();
     changed page => { root.page-changed(); }
@@ -428,7 +447,25 @@ export component MainWindow inherits Window {
                     go-live => { root.rewind-go-live(); }
                     pick-event(i) => { root.rewind-pick-event(i); }
                 }
-                if root.page == Page.startup: Placeholder { width: parent.width; height: parent.height; title: "Startup"; text: "Boot and sign-in times, and which apps slowed them. Coming in milestone 3."; }
+                if root.page == Page.startup: StartupPage {
+                    width: parent.width;
+                    height: parent.height;
+                    loading: root.startup-loading;
+                    busy: root.startup-busy;
+                    title: root.startup-title;
+                    position: root.startup-position;
+                    has-earlier: root.startup-has-earlier;
+                    has-later: root.startup-has-later;
+                    figures: root.startup-figures;
+                    bars: root.startup-bars;
+                    marks: root.startup-marks;
+                    gap: root.startup-gap;
+                    gap-label: root.startup-gap-label;
+                    rows: root.startup-rows;
+                    summary: root.startup-summary;
+                    step(d) => { root.startup-step(d); }
+                    act(id, action) => { root.startup-act(id, action); }
+                }
                 if root.page == Page.why: Placeholder { width: parent.width; height: parent.height; title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
                 if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
                 if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }

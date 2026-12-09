@@ -18,6 +18,10 @@ seismo-collect.workspace = true
 seismo-history.workspace = true
 slint.workspace = true
 
+[dev-dependencies]
+# Only for the tests, to name HKEY_CURRENT_USER for a placeholder key.
+windows = { workspace = true, features = ["Win32_System_Registry"] }
+
 [build-dependencies]
 slint-build.workspace = true
 

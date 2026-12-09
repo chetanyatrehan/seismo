@@ -15,6 +15,8 @@ mod recording;
 mod rewind;
 mod rewind_page;
 mod settings;
+mod startup_page;
+mod startup_view;
 mod view;
 
 use std::cell::RefCell;
@@ -45,6 +47,7 @@ use slint::{
 use recording::Recorder;
 use rewind_page::RewindView;
 use settings::{RETENTION_CHOICES, Settings, ThemeChoice};
+use startup_page::StartupPage;
 use view::{Context, RowModel, Trace};
 
 /// Rust code generated from `ui/*.slint` by `build.rs`. It is not written by hand, so the
@@ -95,6 +98,7 @@ struct State {
     settings: Settings,
     recorder: Recorder,
     rewind: RewindView,
+    startup: StartupPage,
     /// The notification area icon, while Seismo has one.
     tray: Option<Tray>,
     /// Started by Windows at sign-in (`--background`), without a window.
@@ -134,6 +138,7 @@ impl State {
             settings,
             recorder: Recorder::default(),
             rewind: RewindView::new(),
+            startup: StartupPage::new(),
             tray: None,
             background,
         }
@@ -220,6 +225,11 @@ impl State {
             Page::Settings => {
                 self.render_status(ui);
                 ui.set_history_note(self.recorder.note(self.settings.record_history).into());
+            }
+            Page::Startup => {
+                self.render_status(ui);
+                self.startup.ensure_loaded();
+                self.render_startup(ui);
             }
             _ => self.render_status(ui),
         }
@@ -336,6 +346,8 @@ impl State {
                 ),
                 (_, None, None) => "Opening the history…".to_string(),
             }
+        } else if ui.get_page() == Page::Startup {
+            "Turning an entry off or delaying it can be undone here at any time.".to_string()
         } else {
             "Press 1 for the live view.".to_string()
         };
@@ -366,6 +378,25 @@ impl State {
             format::memory(mine.map_or(0, |m| m.memory)),
             format::percent(mine.map_or(0.0, |m| m.cpu_percent))
         )
+    }
+
+    fn render_startup(&mut self, ui: &MainWindow) {
+        let icons = &mut self.icons;
+        let mut budget = ICONS_PER_UPDATE;
+        let mut lookup = |path: &str| cached_icon(icons, path, &mut budget);
+        self.startup.render(ui, &mut lookup);
+    }
+
+    /// Takes the Startup worker's answers and shows them.
+    fn poll_startup(&mut self, ui: &MainWindow) {
+        if let Some(note) = self.startup.poll() {
+            if let Some(note) = note {
+                self.note(ui, note);
+            }
+            if ui.get_page() == Page::Startup && ui.window().is_visible() {
+                self.render_startup(ui);
+            }
+        }
     }
 
     fn render_rewind(&mut self, ui: &MainWindow) {
@@ -925,6 +956,7 @@ fn main() -> Result<(), slint::PlatformError> {
     match std::env::var("SEISMO_PAGE").as_deref() {
         Ok("rewind") => ui.set_page(Page::Rewind),
         Ok("settings") => ui.set_page(Page::Settings),
+        Ok("startup") => ui.set_page(Page::Startup),
         _ => {}
     }
 
@@ -935,6 +967,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_strips(ModelRc::from(s.strips.clone()));
         ui.set_details(ModelRc::from(s.details.clone()));
         s.rewind.bind(&ui);
+        s.startup.bind(&ui);
     }
     // The first frame shows real rows: one sample now, rates from the next one.
     {
@@ -1129,6 +1162,39 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    // The Startup worker's answers arrive on a channel; look for them every 100 ms while
+    // some are expected.
+    let weak = ui.as_weak();
+    let st = state.clone();
+    let startup_poll = Timer::default();
+    startup_poll.start(TimerMode::Repeated, Duration::from_millis(100), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut s = st.borrow_mut();
+        if s.startup.busy() {
+            s.poll_startup(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_startup_step(move |direction| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.startup.step(direction);
+            s.render_startup(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_startup_act(move |id, action| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.startup.act(&id, &action);
+            s.render_startup(&ui);
+        }
+    });
+
     let weak = ui.as_weak();
     let st = state.clone();
     ui.on_page_changed(move || {
@@ -1290,5 +1356,6 @@ fn main() -> Result<(), slint::PlatformError> {
     slint::run_event_loop_until_quit()?;
     state.borrow_mut().shut_down();
     drop(ticker);
+    drop(startup_poll);
     Ok(())
 }
