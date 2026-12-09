@@ -285,7 +285,7 @@ fn normalise(command: &str) -> String {
 
 /// How long Windows took to start an entry at a start. Windows logs the end of each command
 /// line (from the exe name on), so it is matched against the end of the entry's command:
-/// `Update.exe --processStart Chat app.exe` tells Chat app from Team chat, which both start
+/// `Update.exe --processStart chat.exe` tells one app from another that also starts
 /// through an `Update.exe`. Only Run keys and Startup folders are started this way; tasks
 /// and Store apps get no time.
 fn launch_ms(e: &Entry, boot: &Boot) -> Option<Millis> {
@@ -451,8 +451,8 @@ mod tests {
         };
         let b = Boot {
             apps: vec![
-                launch("Update.exe\" --processStart \"Chat app.exe\"", 3_000),
-                launch("Update.exe\" --processStart \"teamchat.exe\"", 5_000),
+                launch("Update.exe\" --processStart \"chat.exe\"", 3_000),
+                launch("Update.exe\" --processStart \"team.exe\"", 5_000),
                 launch("OneDrive.exe\" /background", 2_600),
                 launch("drive.exe", 9_000),
             ],
@@ -467,17 +467,17 @@ mod tests {
             enabled: true,
             switchable: true,
         };
-        let chatapp = run(
-            "Chat app",
-            r#""C:\U\Chat app\Update.exe" --processStart "Chat app.exe""#,
+        let chat = run(
+            "Chat",
+            r#""C:\U\Chat\Update.exe" --processStart "chat.exe""#,
         );
-        let teamchat = run(
-            "Team chat",
-            r#""C:\U\teamchat\Update.exe" --processStart "teamchat.exe""#,
+        let team = run(
+            "Team",
+            r#""C:\U\Team\Update.exe" --processStart "team.exe""#,
         );
         let onedrive = run("OneDrive", r#""C:\U\OneDrive\OneDrive.exe" /background"#);
-        assert_eq!(launch_ms(&chatapp, &b), Some(3_000));
-        assert_eq!(launch_ms(&teamchat, &b), Some(5_000));
+        assert_eq!(launch_ms(&chat, &b), Some(3_000));
+        assert_eq!(launch_ms(&team, &b), Some(5_000));
         // "drive.exe" must not match "OneDrive.exe".
         assert_eq!(launch_ms(&onedrive, &b), Some(2_600));
         // A sign-in task with the same exe was not started by the shell: no time.
@@ -517,13 +517,7 @@ mod tests {
         let labels: Vec<&str> = t.bars.iter().map(|b| b.label.as_str()).collect();
         assert_eq!(
             labels,
-            vec![
-                "Firmware",
-                "Windows",
-                "Sign-in",
-                "OneDrive",
-                "tray_helper"
-            ]
+            vec!["Firmware", "Windows", "Sign-in", "OneDrive", "tray_helper"]
         );
         // The axis is 28 s + 40.2 s long; the last app ends at the right edge.
         assert!((t.bars[4].x1 - 1.0).abs() < 1e-6);
@@ -586,10 +580,10 @@ mod tests {
                 Source::RunUser,
             ),
             entry(
-                "run-user:Game launcher",
-                "Game launcher",
+                "run-user:GameLauncher",
+                "GameLauncher",
                 false,
-                r"C:\x\gamelauncher.exe",
+                r"C:\x\launcher.exe",
                 Source::RunUser,
             ),
             entry(
@@ -611,7 +605,13 @@ mod tests {
         let names: Vec<&str> = r.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["TrayHelper", "OneDrive", "Gone", "SecurityHealth", "Game launcher"]
+            vec![
+                "TrayHelper",
+                "OneDrive",
+                "Gone",
+                "SecurityHealth",
+                "GameLauncher"
+            ]
         );
         assert_eq!(r[0].status, Status::Delayed(60));
         assert_eq!(r[0].last_ms, Some(18_600));

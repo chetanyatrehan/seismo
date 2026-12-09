@@ -23,7 +23,7 @@ iced was not built: like egui it renders through wgpu, so it would carry the sam
 
 ## Measurements
 
-Measured with `scripts/bench.ps1` on 2026-12-04: a mid-range Windows 11 laptop, display scaling 125%. Release builds with LTO. Each build was started 10 times; memory and CPU were read after 30 seconds of idle with the window open and updating once per second. Other apps were running, as on a normal PC.
+Measured with `scripts/bench.ps1` on 2026-12-04, on a mid-range Windows 11 laptop. Release builds with LTO. Each build was started 10 times; memory and CPU were read after 30 seconds of idle with the window open and updating once per second. Other apps were running, as on a normal PC.
 
 | Build | Painted on screen (median) | Own first frame (median) | Private working set | Commit | Idle CPU | Exe size | Crates in the Windows build |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Measured with `scripts/bench.ps1` on 2026-12-04: a mid-range Windows 11 laptop, 
 - **Painted on screen** is measured from outside the app, the same way for every build: from process creation until the screen shows the paper-grey background inside the window. It includes the time Windows takes to put the frame on screen. This is the number the 200 ms budget is judged on.
 - **Own first frame** is reported by the app itself after its first frame is drawn. *Slint's software renderer cannot report the end of a frame, so its number (64 ms) only marks the start of its event loop and is left out.
 - **Private working set** is the number Task Manager shows in its Memory column.
-- Idle CPU is a share of all 12 logical CPUs. All builds are well under the 0.5% budget.
+- Idle CPU is a share of all logical CPUs. All builds are well under the 0.5% budget.
 - These are warm starts: Windows had the files in memory. Cold starts after a reboot are measured by hand in M6.
 
 **Against the budget:** egui misses the memory budget four to six times over, and its start-up by 3.5 to 5 times; the GPU driver it loads is the cost. Win32 and Slint both stay far under 30 MB. Neither is under 200 ms on screen yet: Win32 is 20 ms over and Slint 63 ms over. In Win32, the time between the window appearing (69 ms) and the first frame (166 ms) is spent creating the Direct2D and DirectWrite objects and taking the first sample, which can be overlapped. In Slint, most of the 195 ms between the window appearing and the first paint happens inside the toolkit.

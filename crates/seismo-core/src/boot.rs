@@ -700,10 +700,7 @@ mod tests {
 
     #[test]
     fn exe_names_from_logged_commands() {
-        assert_eq!(
-            exe_name("tray_helper.exe\" --minimized"),
-            "tray_helper.exe"
-        );
+        assert_eq!(exe_name("tray_helper.exe\" --minimized"), "tray_helper.exe");
         assert_eq!(exe_name("\"C:\\Program Files\\A\\App.EXE\" /x"), "App.EXE");
         assert_eq!(exe_name("OneDrive.exe\" /background"), "OneDrive.exe");
         assert_eq!(exe_name("script.cmd"), "script.cmd");

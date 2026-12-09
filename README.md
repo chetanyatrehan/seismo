@@ -28,13 +28,11 @@ Measured at the end of M2 with `scripts/bench.ps1` on a release build, with hist
 | Memory with history recording | under 30 MB | **15 MB** private working set with the window open; **8 MB** in the notification area |
 | CPU while idle, sampling every second | under 0.5% | **0.09%** of all CPUs with the window open (live view or Rewind); **0.05%** in the notification area |
 | History on disk | small and capped | About 1.2 MB per hour of one-second detail, kept for 2 hours, and about 0.5 MB per day of minute summaries; never more than 64 MB |
-| Exe size | | 11.1 MB, one file |
+| Exe size | | 11.6 MB, one file |
 
 "First frame drawn" is when Seismo's window has its first full frame with real data. The window is fully on screen at about 300 ms, because Windows 11 plays a 100 to 150 ms opening animation for every app; an empty window measured the same way takes about 220 ms.
 
-Hardware: a mid-range Windows 11 laptop with a normal set of apps running. Measured on 2026-12-09, plugged in. M1 measured 137 ms and 14 MB on the same PC.
-
-M3 (the Startup page) adds nothing to start-up or idle use: the page reads its data on a background thread only when it is opened, in about 0.5 s. Measured side by side with the M2 build on the same PC (on battery, where Windows slows the CPU to about half speed), both took about 300 ms to the first frame and used 15 MB.
+Measured on a mid-range Windows 11 laptop with a normal set of apps running. The Startup page reads its data on a background thread only when it is opened, so it adds nothing to start-up time or idle use.
 
 ## Privacy
 

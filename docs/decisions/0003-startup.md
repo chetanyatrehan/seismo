@@ -22,8 +22,6 @@ Windows writes every start to its event logs. Seismo only reads them; it never c
 | Each startup app | `Shell-Core/Operational` events 9707 and 9708 (Run keys), 62408 and 62409 (other startup items): when Windows began and finished starting each one | Yes |
 | Windows' own boot score and "apps that slowed boot" | `Diagnostics-Performance/Operational` events 100 to 110 | **No.** Not used: Seismo stays without admin |
 
-On the probe PC: firmware 4.1 s, Windows 24.2 s to the sign-in screen, 7.5 s waiting at the sign-in screen, 3.9 s from sign-in to the taskbar, then the startup apps, the slowest being 18.6 s.
-
 The page shows:
 
 - **Boot:** firmware plus Windows, from power-on to the sign-in screen.
@@ -34,7 +32,7 @@ The page shows:
 
 Phases whose events are missing (for example, an automatic sign-in, or a log that was cleared) show as "not recorded" instead of a guess.
 
-**Matching launches to entries.** Shell-Core logs the end of each command line, from the exe name on (for example `OneDrive.exe" /background`). It is matched against the end of each entry's command, so apps that all start through an `Update.exe` (Chat app, Team chat, Teams) each get their own time. Only Run keys and Startup folders are started this way: tasks and Store apps get no time.
+**Matching launches to entries.** Shell-Core logs the end of each command line, from the exe name on (for example `OneDrive.exe" /background`). It is matched against the end of each entry's command, so apps that all start through an `Update.exe` (several chat apps do this) each get their own time. Only Run keys and Startup folders are started this way: tasks and Store apps get no time.
 
 **Keeping the history of starts.** The Shell-Core log is small and keeps only a few days. Seismo saves what it reads in `%LOCALAPPDATA%\Seismo\boots.txt`, so older starts keep their per-app detail. It keeps the last 100 starts.
 

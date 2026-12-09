@@ -11,8 +11,8 @@ use crate::process::{ProcessKey, Snapshot, SystemTimes};
 /// Rates for one process between two snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ProcessRates {
-    /// Share of the whole machine, 0 to 100. A process that keeps one of 12 logical CPUs
-    /// busy uses about 8.3%, the same scale as Task Manager.
+    /// Share of the whole machine, 0 to 100. A process that keeps one of 8 logical CPUs
+    /// busy uses 12.5%, the same scale as Task Manager.
     pub cpu_percent: f64,
     pub io_read_per_sec: f64,
     pub io_write_per_sec: f64,

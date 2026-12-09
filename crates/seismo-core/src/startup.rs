@@ -645,7 +645,7 @@ mod tests {
     #[test]
     fn delay_tasks_round_trip_and_escape() {
         let xml = delay_task_xml(
-            r"PC\Chetan",
+            r"PC\User",
             "run-user:Tom & Jerry",
             "Tom & Jerry <beta>",
             r"C:\Apps\tj.exe",
