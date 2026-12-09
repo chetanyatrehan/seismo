@@ -22,6 +22,21 @@ pub fn rate(bytes_per_sec: f64) -> String {
     }
 }
 
+/// The size of files on disk: `12 KB`, `3.1 MB`, `64 MB`.
+pub fn size(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let b = bytes as f64;
+    if b < KB * KB {
+        return format!("{} KB", (b / KB).ceil() as u64);
+    }
+    let mb = b / (KB * KB);
+    if mb < 10.0 {
+        format!("{mb:.1} MB")
+    } else {
+        format!("{} MB", thousands(mb.round() as u64))
+    }
+}
+
 /// A CPU share with one decimal: `0.0%`, `31.4%`.
 pub fn percent(value: f64) -> String {
     format!("{:.1}%", value.clamp(0.0, 100.0))
@@ -51,6 +66,15 @@ mod tests {
         assert_eq!(memory(2914 * MB), "2,914 MB");
         assert_eq!(memory(MB / 10), "0.1 MB");
         assert_eq!(memory(1_234_567 * MB), "1,234,567 MB");
+    }
+
+    #[test]
+    fn sizes_use_kilobytes_below_a_megabyte() {
+        assert_eq!(size(0), "0 KB");
+        assert_eq!(size(1), "1 KB");
+        assert_eq!(size(12_423), "13 KB");
+        assert_eq!(size(3 * MB + MB / 10), "3.1 MB");
+        assert_eq!(size(64 * MB), "64 MB");
     }
 
     #[test]
