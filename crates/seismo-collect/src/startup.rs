@@ -519,6 +519,26 @@ mod tests {
         }
     }
 
+    /// Times what the Startup page reads, read-only:
+    /// `cargo test -p seismo-collect --release time_startup_reads -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measures read times on this PC"]
+    fn time_startup_reads() {
+        let t = std::time::Instant::now();
+        let events = crate::eventlog::boot_events(None);
+        let logs = t.elapsed();
+        let t = std::time::Instant::now();
+        let n = entries(&Places::windows()).len();
+        let reg = t.elapsed();
+        let t = std::time::Instant::now();
+        let tasks = crate::tasks::logon_tasks().map(|t| t.len()).unwrap_or(0);
+        let sched = t.elapsed();
+        println!(
+            "event logs {logs:?} ({} records), entries {reg:?} ({n}), tasks {sched:?} ({tasks})",
+            events.len()
+        );
+    }
+
     #[test]
     fn reads_the_real_startup_list_without_changing_it() {
         // Read-only: lists this PC's entries; nothing is written.

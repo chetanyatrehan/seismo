@@ -13,7 +13,7 @@ You should get a reply within 7 days.
 ## What Seismo does and does not do
 
 - **No network access.** Seismo makes no network connections: no telemetry, no update check, no crash reports. Clippy rejects the standard library's socket types (`clippy.toml`), and cargo-deny bans HTTP, TLS and socket crates (`deny.toml`). Listing open ports reads the Windows connection table; it does not send anything.
-- **Local data only.** Settings (`%APPDATA%\Seismo\settings.ini`) and history (`%LOCALAPPDATA%\Seismo\History`) are stored in your user profile on this PC. The history holds CPU, memory and GPU numbers and the names and exe paths of the busiest apps; no window titles, command lines or file contents. "Start with Windows" adds one entry to your own `Run` key and removes it when turned off.
+- **Local data only.** Settings (`%APPDATA%\Seismo\settings.ini`) and history (`%LOCALAPPDATA%\Seismo\History`) are stored in your user profile on this PC. The history holds CPU, memory and GPU numbers and the names and exe paths of the busiest apps; no window titles, command lines or file contents. "Start with Windows" adds one entry to your own `Run` key and removes it when turned off. On the Startup page, turning an entry off writes the same value Task Manager writes, and delaying it adds a task for your user in Task Scheduler (folder `\Seismo`); nothing is deleted, and both can be undone.
 - **No admin rights.** Seismo runs as a normal user and never asks to be elevated. When an action needs admin rights, such as ending a system process, Seismo says so.
 - **Careful with processes.** Protected system processes cannot be ended from Seismo, and ending any process asks for confirmation.
 

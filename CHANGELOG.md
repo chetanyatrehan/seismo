@@ -8,6 +8,8 @@ Nothing has been released yet.
 
 ### Added
 
+- The Startup page (M3): each start of Windows from the event log (firmware, Windows, sign-in, each startup app) on a timeline, compared with the usual time of starts of the same kind, without admin rights. Starts are kept in `%LOCALAPPDATA%\Seismo\boots.txt`.
+- Startup entries from Run keys, Startup folders, Store apps and tasks at sign-in: turn them off or on the way Task Manager does, or start them 60 seconds after sign-in with a per-user task in Task Scheduler (folder `\Seismo`); every change can be undone.
 - Rewind (M2): a drum chart of CPU, memory and GPU for the last hour, 6 hours, 24 hours, 3 days or 7 days, with the apps at any moment, gaps where nothing was recorded, and events for spikes of 90% or more lasting 30 seconds, with the app behind each.
 - A history store of Seismo's own: one-second detail for the last hours, minute summaries for the retention period (24 hours by default), checksums on every record, and a 64 MB cap.
 - Seismo keeps recording in the notification area when its window is closed, can start there with Windows, and runs as a single copy.

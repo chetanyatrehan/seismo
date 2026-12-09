@@ -42,7 +42,12 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | Data | Source | Without admin |
 | --- | --- | --- |
 | When Windows started, and the boot type | System log, `Microsoft-Windows-Kernel-Boot` event 27 and `Microsoft-Windows-Kernel-General` event 12 | **Yes** |
-| When the user signed in | System log, `Microsoft-Windows-Winlogon` event 7001 | **Yes** |
+| Firmware and boot manager time | System log, `Kernel-Boot` event 30 (`ExitBootServicesExit`, ms) | **Yes** |
+| Ready for sign-in, and signing in | `Winlogon/Operational` events 811 and 1 | **Yes** |
+| Taskbar ready | `Shell-Core/Operational` event 9649 (`ImmersiveShellAndTaskbar`) | **Yes** |
+| Each startup app's launch | `Shell-Core/Operational` events 9707/9708 and 62408/62409 | **Yes** |
+
+Used since M3; see [decision 0003](decisions/0003-startup.md). The Shell-Core log keeps only a few days, so Seismo saves what it reads.
 
 **Fast Startup:** with Fast Startup on (the default), "Shut down" is a partial hibernation. On the probe PC, the last full start was on 2026-12-03 20:52, but the last boot event was 2026-12-04 10:58: that was a Fast Startup resume. Kernel-Boot event 27 records the boot type: `0x0` is a cold boot and `0x1` is a Fast Startup boot (the probe PC had both). Seismo shows the type next to each boot, because the durations are not comparable.
 
@@ -59,7 +64,7 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | Logon scheduled tasks | Task Scheduler COM API | **Yes, to read** (212 tasks, 32 with a logon trigger) |
 | Ending a process, changing its priority | `TerminateProcess`, `SetPriorityClass` | For the user's own processes (documented). "Realtime" priority needs admin. |
 
-**Delaying a startup entry** has no built-in Windows setting. M3 will test two options: turning the entry off and launching it from a per-user scheduled task with a delay, or launching it from Seismo after sign-in. Both must be easy to undo.
+**Delaying a startup entry** has no built-in Windows setting. Since M3, Seismo turns the entry off and adds a per-user task in Task Scheduler (folder `\Seismo`) that starts it 60 seconds after sign-in; a normal user may do both (probed with a placeholder task). Undo turns the entry on and removes the task.
 
 ## What Seismo writes
 
@@ -68,6 +73,9 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | Settings | `%APPDATA%\Seismo\settings.ini` | One `key = value` per line. |
 | History | `%LOCALAPPDATA%\Seismo\History` | Local, not roaming. Format and retention: [decision 0002](decisions/0002-history-store.md). |
 | Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Seismo` | Only while the setting is on. No admin rights needed. |
+| Starts of Windows | `%LOCALAPPDATA%\Seismo\boots.txt` | The last 100 starts, as read from the event logs. |
+| Startup entries turned off or on | `...\Explorer\StartupApproved\Run`, `Run32`, `StartupFolder`; a Store app's startup task `State` | Only when the user changes an entry; the same values Task Manager writes. |
+| Delayed startup entries | Task Scheduler folder `\Seismo`, one task per entry | Only when the user delays an entry; removed by Undo delay. |
 
 ## Sampling plan
 

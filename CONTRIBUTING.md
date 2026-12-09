@@ -37,6 +37,8 @@ cargo build
 
 The scripts also run in Windows PowerShell 5.1: `powershell -ExecutionPolicy Bypass -File scripts/check-dependency-age.ps1`.
 
+Tests that change something must work on placeholders only: registry keys named `Software\SeismoTest...`, a Task Scheduler folder named `SeismoTest...`, and commands such as `cmd.exe /c exit`. Never test on the real startup entries or apps.
+
 Seismo runs as one copy per sign-in session. If it is running in the notification area, `cargo run` only brings that copy forward: quit it first (right-click its icon, Quit Seismo).
 
 These environment variables help when testing and measuring:
@@ -45,7 +47,8 @@ These environment variables help when testing and measuring:
 | --- | --- |
 | `SEISMO_HISTORY_DIR` | Records into this folder instead of `%LOCALAPPDATA%\Seismo\History`, so tests do not touch your real history |
 | `SEISMO_THEME` | `light` or `dark` for this run, whatever the setting says |
-| `SEISMO_PAGE` | `rewind` or `settings` opens that page first, for screenshots |
+| `SEISMO_PAGE` | `rewind`, `startup` or `settings` opens that page first, for screenshots |
+| `SEISMO_BOOTS_FILE` | Saves the starts of Windows to this file instead of `%LOCALAPPDATA%\Seismo\boots.txt` |
 | `SEISMO_STARTUP_LOG` | Writes start-up milestones, in ms, to this file |
 
 ## Unsafe code

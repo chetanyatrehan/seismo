@@ -7,7 +7,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | Done: [Slint chosen](docs/decisions/0001-ui-toolkit.md), [data sources](docs/data-sources.md), [mockup](design/mockup/index.html) |
 | M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Done: CPU, memory and GPU; [measured numbers](README.md#performance-budget) |
 | M2 | Rewind: the history store with retention, the timeline, and automatic events | Done: [history store](docs/decisions/0002-history-store.md), recording from the notification area |
-| M3 | Startup timeline from the event log, and startup entry management | Planned |
+| M3 | Startup timeline from the event log, and startup entry management | Done: [startup design](docs/decisions/0003-startup.md), no admin rights needed |
 | M4 | "Why is my PC slow?" rules and alerts | Planned |
 | M5 | Developer tools (listening ports, services) and the command palette | Planned |
 | M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | Planned |
