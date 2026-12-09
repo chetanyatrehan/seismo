@@ -19,10 +19,10 @@ cargo build
 | --- | --- |
 | `crates/seismo-core/` | Shared data types. No Windows calls and no I/O |
 | `crates/seismo-collect/` | Reads metrics from Windows. The only crate allowed to use `unsafe` |
-| `crates/seismo-history/` | The Rewind store: retention and downsampling |
+| `crates/seismo-history/` | The Rewind store: files, minute summaries, retention and spike events. No `unsafe` and no dependencies |
 | `crates/seismo-diagnose/` | The "Why is my PC slow?" rules, as pure functions |
 | `crates/seismo-app/` | The UI and the `seismo.exe` binary |
-| `scripts/` | Dependency checks and, later, the benchmark and installer scripts |
+| `scripts/` | Dependency checks and the benchmark (`bench.ps1`); later, the installer scripts |
 
 ## Commands
 
@@ -36,6 +36,17 @@ cargo build
 | `pwsh scripts/check-dependency-age.ps1` | Checks that every locked crate is at least 14 days old |
 
 The scripts also run in Windows PowerShell 5.1: `powershell -ExecutionPolicy Bypass -File scripts/check-dependency-age.ps1`.
+
+Seismo runs as one copy per sign-in session. If it is running in the notification area, `cargo run` only brings that copy forward: quit it first (right-click its icon, Quit Seismo).
+
+These environment variables help when testing and measuring:
+
+| Variable | Effect |
+| --- | --- |
+| `SEISMO_HISTORY_DIR` | Records into this folder instead of `%LOCALAPPDATA%\Seismo\History`, so tests do not touch your real history |
+| `SEISMO_THEME` | `light` or `dark` for this run, whatever the setting says |
+| `SEISMO_PAGE` | `rewind` or `settings` opens that page first, for screenshots |
+| `SEISMO_STARTUP_LOG` | Writes start-up milestones, in ms, to this file |
 
 ## Unsafe code
 

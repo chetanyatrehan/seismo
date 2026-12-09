@@ -61,11 +61,21 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 
 **Delaying a startup entry** has no built-in Windows setting. M3 will test two options: turning the entry off and launching it from a per-user scheduled task with a delay, or launching it from Seismo after sign-in. Both must be easy to undo.
 
+## What Seismo writes
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Settings | `%APPDATA%\Seismo\settings.ini` | One `key = value` per line. |
+| History | `%LOCALAPPDATA%\Seismo\History` | Local, not roaming. Format and retention: [decision 0002](decisions/0002-history-store.md). |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Seismo` | Only while the setting is on. No admin rights needed. |
+
 ## Sampling plan
 
 - Every second: one `NtQuerySystemInformation` call for all processes (about 2 ms for 285 processes), plus the system totals. Measured in M1: Seismo idles at about 0.1% CPU, under the 0.5% budget.
 - Every second, on a background thread: the GPU counters.
 - Every 10 seconds: the list of services. Paths and app names are looked up once per new process.
 - After the first frame: app icons, at most 24 per update, so start-up is not held up.
+- Every second: one history sample with the totals and the busiest apps (about 330 bytes). The history is opened after the first frame.
+- While the window is hidden, Seismo samples and records but builds no rows and draws nothing.
 - On demand: command lines, file version info, ports, services, startup entries and event logs.
 - Process handles, app names and icons are cached per process and dropped when the process exits.

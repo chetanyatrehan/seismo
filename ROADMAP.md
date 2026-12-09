@@ -6,7 +6,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | --- | --- | --- |
 | M0 | Repository setup and CI, native UI prototypes with benchmark numbers and a license check, the UI toolkit decision, the data-source plan, and a static design mockup | Done: [Slint chosen](docs/decisions/0001-ui-toolkit.md), [data sources](docs/data-sources.md), [mockup](design/mockup/index.html) |
 | M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Done: CPU, memory and GPU; [measured numbers](README.md#performance-budget) |
-| M2 | Rewind: the history store with retention, the timeline, and automatic events | Planned |
+| M2 | Rewind: the history store with retention, the timeline, and automatic events | Done: [history store](docs/decisions/0002-history-store.md), recording from the notification area |
 | M3 | Startup timeline from the event log, and startup entry management | Planned |
 | M4 | "Why is my PC slow?" rules and alerts | Planned |
 | M5 | Developer tools (listening ports, services) and the command palette | Planned |
@@ -15,6 +15,8 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 ## Changes to the plan
 
 - **Disk and network were removed in M1.** They were built, then taken out: disk and network per app need ETW, which needs admin rights, and an admin mode made Seismo harder to use. Seismo shows CPU, memory and GPU, and never asks for admin rights. See [data sources](docs/data-sources.md#what-seismo-shows).
+
+- **Rewind records from the notification area.** History needs Seismo to be running, so M2 added the tray icon, "Start with Windows" and a single running copy, which were not in the first plan.
 
 ## Not planned
 
