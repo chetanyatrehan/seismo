@@ -283,7 +283,10 @@ mod tests {
     fn placeholder_delay_tasks_are_added_found_and_removed() {
         let folder_name = format!("SeismoTest-{}", std::process::id());
         let user = current_user().unwrap();
-        let task = startup::delay_task_name("Seismo Test Placeholder");
+        let task = startup::delay_task_name(
+            "Seismo Test Placeholder",
+            "run-user:Seismo Test Placeholder",
+        );
         let xml = startup::delay_task_xml(
             &user,
             "run-user:Seismo Test Placeholder",

@@ -59,7 +59,8 @@ pub struct Entry {
     pub source: Source,
     /// What the user sees: the value name, the shortcut name, the app or task name.
     pub name: String,
-    /// The program and its arguments, as Windows runs it.
+    /// The program and its arguments that start it: for a shortcut, Explorer opening the
+    /// shortcut, so its own arguments and "Start in" folder apply.
     pub command: String,
     /// The exe file, when known, for the icon and to match it with its launch at sign-in.
     pub exe: Option<String>,
@@ -331,8 +332,10 @@ pub const DELAY_FOLDER: &str = "Seismo";
 /// The text in each delay task that marks it as Seismo's, followed by the entry's ID.
 const DELAY_MARK: &str = "seismo-delay:";
 
-/// The task name for delaying `entry_name`: Task Scheduler does not allow `\ / : * ? " < > |`.
-pub fn delay_task_name(entry_name: &str) -> String {
+/// The task name for delaying an entry: its name, which people recognise, and a code made
+/// from its ID, so two entries with the same name (a Run value and a shortcut, say) never
+/// share a task. Task Scheduler does not allow `\ / : * ? " < > |` in names.
+pub fn delay_task_name(entry_name: &str, entry_id: &str) -> String {
     let clean: String = entry_name
         .chars()
         .map(|c| {
@@ -343,7 +346,21 @@ pub fn delay_task_name(entry_name: &str) -> String {
             }
         })
         .collect();
-    format!("Delayed startup - {}", clean.trim())
+    format!(
+        "Delayed startup - {} ({:08x})",
+        clean.trim(),
+        fnv1a(entry_id)
+    )
+}
+
+/// A 32-bit FNV-1a hash: stable across runs and versions, unlike Rust's default hasher.
+fn fnv1a(s: &str) -> u32 {
+    let mut h: u32 = 0x811c_9dc5;
+    for b in s.bytes() {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h
 }
 
 /// A task definition that starts `program` with `arguments`, `seconds` after the user signs
@@ -390,6 +407,7 @@ pub fn delay_task_xml(
   </Principals>
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <Priority>5</Priority>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
@@ -662,9 +680,19 @@ mod tests {
     #[test]
     fn task_names_have_no_forbidden_characters() {
         assert_eq!(
-            delay_task_name(r#"A\B/C:D*E?F"G<H>I|J"#),
-            "Delayed startup - A B C D E F G H I J"
+            delay_task_name(r#"A\B/C:D*E?F"G<H>I|J"#, "run-user:x"),
+            format!(
+                "Delayed startup - A B C D E F G H I J ({:08x})",
+                fnv1a("run-user:x")
+            )
         );
+        // The same name from two places gives two tasks.
+        assert_ne!(
+            delay_task_name("OneDrive", "run-user:OneDrive"),
+            delay_task_name("OneDrive", "folder-user:OneDrive.lnk")
+        );
+        assert_eq!(fnv1a(""), 0x811c_9dc5);
+        assert_eq!(fnv1a("a"), 0xe40c_292c);
     }
 
     #[test]

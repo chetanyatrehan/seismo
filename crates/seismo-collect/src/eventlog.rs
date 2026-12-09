@@ -30,8 +30,8 @@ pub fn query(channel: &str, query: &str, max: usize) -> windows::core::Result<Ve
     while out.len() < max {
         let mut returned = 0u32;
         // SAFETY: `batch` holds 64 slots for handles; `returned` is a live local. A failure
-        // here means there are no more records.
-        if unsafe { EvtNext(results.0, &mut batch, 0, 0, &mut returned) }.is_err() {
+        // here means there are no more records (or none came within 5 seconds).
+        if unsafe { EvtNext(results.0, &mut batch, 5_000, 0, &mut returned) }.is_err() {
             break;
         }
         let records: Vec<Handle> = batch[..returned as usize]
@@ -140,7 +140,9 @@ pub fn boot_events(since: Option<i64>) -> Vec<BootEvent> {
     let mut events = Vec::new();
     for (channel, xpath, max) in sources {
         if let Ok(records) = query(channel, &xpath, max) {
-            events.extend(records.iter().filter_map(|r| boot::event_from_xml(r)));
+            // The query reads newest first; oldest first keeps same-millisecond records in
+            // the order Windows wrote them.
+            events.extend(records.iter().rev().filter_map(|r| boot::event_from_xml(r)));
         }
     }
     events

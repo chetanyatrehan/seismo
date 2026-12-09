@@ -34,6 +34,8 @@ The page shows:
 
 Phases whose events are missing (for example, an automatic sign-in, or a log that was cleared) show as "not recorded" instead of a guess.
 
+**Matching launches to entries.** Shell-Core logs the end of each command line, from the exe name on (for example `OneDrive.exe" /background`). It is matched against the end of each entry's command, so apps that all start through an `Update.exe` (Chat app, Team chat, Teams) each get their own time. Only Run keys and Startup folders are started this way: tasks and Store apps get no time.
+
 **Keeping the history of starts.** The Shell-Core log is small and keeps only a few days. Seismo saves what it reads in `%LOCALAPPDATA%\Seismo\boots.txt`, so older starts keep their per-app detail. It keeps the last 100 starts.
 
 ## Startup entries
@@ -60,7 +62,10 @@ Nothing is ever deleted, so every change can be undone.
 Windows has no setting to start an app a little after sign-in. Seismo does it with a scheduled task, the user's choice on 2026-12-09:
 
 1. Seismo turns the entry off (as above).
-2. It registers a task in the folder `\Seismo` of Task Scheduler, named `Delayed startup - <entry>`, for the current user only, with a sign-in trigger and a 60-second delay, running the entry's own command. No admin rights are needed (probed with a placeholder task).
+2. It registers a task in the folder `\Seismo` of Task Scheduler, named `Delayed startup - <entry> (<code>)`, for the current user only, with a sign-in trigger and a 60-second delay, running the entry's own command at normal priority. No admin rights are needed (probed with a placeholder task).
+   - The code in the name comes from the entry's ID, so a Run value and a shortcut with the same name never share a task.
+   - A Startup folder shortcut is started by Explorer opening the shortcut, so its arguments and "Start in" folder apply, and shortcuts whose target cannot be read (Store apps, installer shortcuts) still start.
+   - If turning the entry off fails, the task is removed again, so the app never starts twice.
 3. **Undo delay** deletes the task and turns the entry back on.
 
 The task works without Seismo: if Seismo is closed or uninstalled, the app still starts after a minute. Each task's description says what it is and that it can be removed in Seismo or in Task Scheduler. If the entry is turned on again elsewhere while the task exists, the app would start twice; Seismo shows that and offers to undo the delay.

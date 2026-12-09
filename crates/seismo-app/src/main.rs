@@ -228,8 +228,11 @@ impl State {
             }
             Page::Startup => {
                 self.render_status(ui);
-                self.startup.ensure_loaded();
-                self.render_startup(ui);
+                // Filled only when something changed, so buttons are not rebuilt every
+                // second under the mouse.
+                if self.startup.dirty() {
+                    self.render_startup(ui);
+                }
             }
             _ => self.render_status(ui),
         }
@@ -956,7 +959,10 @@ fn main() -> Result<(), slint::PlatformError> {
     match std::env::var("SEISMO_PAGE").as_deref() {
         Ok("rewind") => ui.set_page(Page::Rewind),
         Ok("settings") => ui.set_page(Page::Settings),
-        Ok("startup") => ui.set_page(Page::Startup),
+        Ok("startup") => {
+            ui.set_page(Page::Startup);
+            ui.invoke_page_changed();
+        }
         _ => {}
     }
 
@@ -1199,7 +1205,21 @@ fn main() -> Result<(), slint::PlatformError> {
     let st = state.clone();
     ui.on_page_changed(move || {
         if let Some(ui) = weak.upgrade() {
-            st.borrow_mut().update_ui(&ui);
+            let mut s = st.borrow_mut();
+            if ui.get_page() == Page::Startup {
+                s.startup.opened();
+            }
+            s.update_ui(&ui);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_startup_refresh(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            s.startup.refresh();
+            s.render_startup(&ui);
         }
     });
 

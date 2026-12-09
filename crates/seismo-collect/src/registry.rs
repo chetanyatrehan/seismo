@@ -215,6 +215,10 @@ fn open_with(root: HKEY, path: &str, access: REG_SAM_FLAGS) -> Result<Key, RegEr
 
 /// Deletes a key with everything below it. Errors are ignored: it is for clean-up.
 pub fn delete_tree(root: HKEY, path: &str) {
+    // An empty path would mean the root itself, all of HKEY_CURRENT_USER for example.
+    if path.trim_matches('\\').trim().is_empty() {
+        return;
+    }
     let path = HSTRING::from(path);
     // SAFETY: the path lives until the call returns.
     let _ = unsafe { RegDeleteTreeW(root, PCWSTR(path.as_ptr())) };

@@ -134,7 +134,7 @@ fn delay(places: &Places, folder: &str, entry: &Entry) -> String {
         .parent()
         .map(|p| p.display().to_string())
         .filter(|p| !p.is_empty());
-    let task = startup::delay_task_name(&entry.name);
+    let task = startup::delay_task_name(&entry.name, &entry.id);
     let xml = startup::delay_task_xml(
         &user,
         &entry.id,
@@ -199,6 +199,10 @@ pub struct StartupPage {
     /// Which start is shown: an index into `boots`.
     shown: Option<usize>,
     loaded: bool,
+    /// When the data was last read, to read it again when the page opens later.
+    read_at: Option<std::time::Instant>,
+    /// Something changed since the page was last filled.
+    dirty: bool,
     figures: Rc<VecModel<FigureData>>,
     bars: Rc<VecModel<BarData>>,
     marks: Rc<VecModel<MarkData>>,
@@ -222,6 +226,8 @@ impl StartupPage {
             delays: HashMap::new(),
             shown: None,
             loaded: false,
+            read_at: None,
+            dirty: true,
             figures: Rc::new(VecModel::default()),
             bars: Rc::new(VecModel::default()),
             marks: Rc::new(VecModel::default()),
@@ -247,10 +253,21 @@ impl StartupPage {
         self.send(Job::Read);
     }
 
-    pub fn ensure_loaded(&mut self) {
-        if !self.loaded && self.waiting == 0 {
+    /// Called when the page opens: reads the data if it never was, or is over two minutes
+    /// old (startup apps may still have been starting, or Task Manager changed something).
+    pub fn opened(&mut self) {
+        self.dirty = true;
+        let stale = self
+            .read_at
+            .is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(120));
+        if stale && self.waiting == 0 {
             self.refresh();
         }
+    }
+
+    /// Whether the page needs filling again.
+    pub fn dirty(&self) -> bool {
+        self.dirty
     }
 
     /// Whether answers are still expected; the app polls until there are none.
@@ -270,6 +287,8 @@ impl StartupPage {
                     self.entries = found.entries;
                     self.delays = found.delays;
                     self.loaded = true;
+                    self.read_at = Some(std::time::Instant::now());
+                    self.dirty = true;
                     if follow_latest || self.shown.is_some_and(|i| i >= self.boots.len()) {
                         self.shown = self.boots.len().checked_sub(1);
                     }
@@ -287,6 +306,7 @@ impl StartupPage {
 
     /// Shows an earlier (-1) or later (+1) start.
     pub fn step(&mut self, direction: i32) {
+        self.dirty = true;
         if let Some(i) = self.shown {
             let next = i as i64 + i64::from(direction);
             if next >= 0 && (next as usize) < self.boots.len() {
@@ -297,6 +317,7 @@ impl StartupPage {
 
     /// A button in the table: "switch" or "delay", for the row with this ID.
     pub fn act(&mut self, id: &str, action: &str) {
+        self.dirty = true;
         let entry = self.entries.iter().find(|e| e.id == id).cloned();
         let delay = self.delays.get(id).cloned();
         match (action, entry, delay) {
@@ -316,6 +337,7 @@ impl StartupPage {
 
     /// Fills the page.
     pub fn render(&mut self, ui: &MainWindow, icons: &mut dyn FnMut(&str) -> Option<slint::Image>) {
+        self.dirty = false;
         ui.set_startup_loading(!self.loaded);
         ui.set_startup_busy(self.busy());
         let Some(i) = self.shown else {
@@ -454,6 +476,17 @@ mod tests {
     fn delaying_a_placeholder_and_undoing_it() {
         let base = format!(r"Software\SeismoTest-delay-{}", std::process::id());
         let folder = format!("SeismoTest-delay-{}", std::process::id());
+        // Cleans up even if an assert fails: the key and any task in the test's folder.
+        struct Cleanup(String, String);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                delete_tree(HKEY_CURRENT_USER, &self.0);
+                for d in tasks::delays(&self.1).unwrap_or_default() {
+                    let _ = tasks::remove_task(&self.1, &d.task_name);
+                }
+            }
+        }
+        let _cleanup = Cleanup(base.clone(), folder.clone());
         let k = |p: &str| RegKey {
             root: HKEY_CURRENT_USER,
             path: format!(r"{base}\{p}"),
@@ -504,8 +537,5 @@ mod tests {
         assert!(switch(&places, &entry, false).contains("no longer"));
         assert!(!entries_of::entries(&places)[0].enabled);
         assert!(switch(&places, &entry, true).contains("again"));
-
-        delete_tree(HKEY_CURRENT_USER, &base);
-        let _ = tasks::remove_task(&folder, &found[0].task_name);
     }
 }

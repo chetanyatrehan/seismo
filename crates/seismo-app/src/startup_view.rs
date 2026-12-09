@@ -16,13 +16,16 @@ const APP_BARS: usize = 9;
 
 /// "4.1 s", "28 s", "1 min 12 s".
 pub fn seconds(ms: Millis) -> String {
-    let s = ms.max(0) as f64 / 1000.0;
-    if s < 10.0 {
-        format!("{s:.1} s")
-    } else if s < 60.0 {
-        format!("{s:.0} s")
+    let ms = ms.max(0);
+    if ms < 9_950 {
+        return format!("{:.1} s", ms as f64 / 1000.0);
+    }
+    // Whole seconds from here, rounded first so 119.6 s is "2 min 0 s", not "1 min 60 s".
+    let s = (ms + 500) / 1000;
+    if s < 60 {
+        format!("{s} s")
     } else {
-        format!("{} min {} s", (s / 60.0) as u64, (s % 60.0).round() as u64)
+        format!("{} min {} s", s / 60, s % 60)
     }
 }
 
@@ -270,6 +273,58 @@ impl Status {
     }
 }
 
+/// A command line made comparable: lower case, no quotes, single spaces.
+fn normalise(command: &str) -> String {
+    command
+        .to_lowercase()
+        .replace('"', "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// How long Windows took to start an entry at a start. Windows logs the end of each command
+/// line (from the exe name on), so it is matched against the end of the entry's command:
+/// `Update.exe --processStart Chat app.exe` tells Chat app from Team chat, which both start
+/// through an `Update.exe`. Only Run keys and Startup folders are started this way; tasks
+/// and Store apps get no time.
+fn launch_ms(e: &Entry, boot: &Boot) -> Option<Millis> {
+    use seismo_core::startup::Source;
+    if matches!(e.source, Source::Task | Source::StoreApp) {
+        return None;
+    }
+    let command = normalise(&e.command);
+    let exe = e
+        .exe
+        .as_deref()
+        .and_then(|p| p.rsplit(['\\', '/']).next())
+        .map(str::to_lowercase);
+    boot.apps
+        .iter()
+        .find(|a| {
+            let logged = normalise(&a.command);
+            if logged.contains(' ') {
+                // With arguments: the entry's command must end with exactly this.
+                ends_with_path(&command, &logged)
+            } else {
+                // The exe alone: the entry must run that exe with no arguments, or be a
+                // shortcut to it.
+                ends_with_path(&command, &logged) || exe.as_deref() == Some(logged.as_str())
+            }
+        })
+        .map(seismo_core::boot::AppLaunch::ms)
+}
+
+/// Whether `command` ends with `tail`, starting at a whole file name: `onedrive.exe`
+/// matches `c:\x\onedrive.exe` but `drive.exe` does not.
+fn ends_with_path(command: &str, tail: &str) -> bool {
+    if !command.ends_with(tail) {
+        return false;
+    }
+    let before = command[..command.len() - tail.len()].chars().next_back();
+    matches!(before, None | Some('\\' | '/' | ' '))
+}
+
 /// One row of the entries table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryRow {
@@ -292,15 +347,7 @@ pub fn rows(
     delays: &HashMap<String, u32>,
     boot: Option<&Boot>,
 ) -> Vec<EntryRow> {
-    let launch = |e: &Entry| -> Option<Millis> {
-        let exe = e.exe.as_deref()?;
-        let file = exe.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
-        boot?
-            .apps
-            .iter()
-            .find(|a| a.name.eq_ignore_ascii_case(&file))
-            .map(seismo_core::boot::AppLaunch::ms)
-    };
+    let launch = |e: &Entry| launch_ms(e, boot?);
     let mut out: Vec<EntryRow> = entries
         .iter()
         .map(|e| {
@@ -368,11 +415,13 @@ mod tests {
             apps: vec![
                 AppLaunch {
                     name: "OneDrive.exe".into(),
+                    command: "OneDrive.exe\" /background".into(),
                     started: s + 50_000,
                     finished: s + 52_600,
                 },
                 AppLaunch {
                     name: "tray_helper.exe".into(),
+                    command: "tray_helper.exe".into(),
                     started: s + 52_600,
                     finished: s + 71_200,
                 },
@@ -385,8 +434,59 @@ mod tests {
         assert_eq!(seconds(4_072), "4.1 s");
         assert_eq!(seconds(28_200), "28 s");
         assert_eq!(seconds(72_000), "1 min 12 s");
+        assert_eq!(seconds(119_600), "2 min 0 s");
+        assert_eq!(seconds(9_960), "10 s");
         assert_eq!(difference(2_100), "+2.1 s");
         assert_eq!(difference(-1_000), "\u{2212}1.0 s");
+    }
+
+    #[test]
+    fn launch_times_match_the_whole_command() {
+        let s = 0;
+        let launch = |command: &str, ms: Millis| AppLaunch {
+            name: seismo_core::boot::exe_name(command),
+            command: command.into(),
+            started: s,
+            finished: s + ms,
+        };
+        let b = Boot {
+            apps: vec![
+                launch("Update.exe\" --processStart \"Chat app.exe\"", 3_000),
+                launch("Update.exe\" --processStart \"teamchat.exe\"", 5_000),
+                launch("OneDrive.exe\" /background", 2_600),
+                launch("drive.exe", 9_000),
+            ],
+            ..boot()
+        };
+        let run = |name: &str, command: &str| Entry {
+            id: format!("run-user:{name}"),
+            source: Source::RunUser,
+            name: name.into(),
+            command: command.into(),
+            exe: Some(seismo_core::startup::split_command(command).0),
+            enabled: true,
+            switchable: true,
+        };
+        let chatapp = run(
+            "Chat app",
+            r#""C:\U\Chat app\Update.exe" --processStart "Chat app.exe""#,
+        );
+        let teamchat = run(
+            "Team chat",
+            r#""C:\U\teamchat\Update.exe" --processStart "teamchat.exe""#,
+        );
+        let onedrive = run("OneDrive", r#""C:\U\OneDrive\OneDrive.exe" /background"#);
+        assert_eq!(launch_ms(&chatapp, &b), Some(3_000));
+        assert_eq!(launch_ms(&teamchat, &b), Some(5_000));
+        // "drive.exe" must not match "OneDrive.exe".
+        assert_eq!(launch_ms(&onedrive, &b), Some(2_600));
+        // A sign-in task with the same exe was not started by the shell: no time.
+        let task = Entry {
+            source: Source::Task,
+            id: "task:\\OneDrive".into(),
+            ..onedrive.clone()
+        };
+        assert_eq!(launch_ms(&task, &b), None);
     }
 
     #[test]
@@ -446,6 +546,7 @@ mod tests {
         b.apps = (0..15)
             .map(|i| AppLaunch {
                 name: format!("app{i}.exe"),
+                command: format!("app{i}.exe"),
                 started: b.start + 50_000 + i * 1000,
                 finished: b.start + 50_000 + i * 1000 + 500 + i * 10,
             })
@@ -499,6 +600,9 @@ mod tests {
                 Source::RunMachine,
             ),
         ];
+        let mut entries = entries;
+        // Windows logged OneDrive with its argument; the entry has it too.
+        entries[0].command = r#""C:\x\OneDrive.exe" /background"#.into();
         let mut delays = HashMap::new();
         delays.insert("run-user:TrayHelper".to_string(), 60);
         delays.insert("run-user:Gone".to_string(), 60);

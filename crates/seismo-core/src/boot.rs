@@ -77,6 +77,20 @@ pub enum BootEvent {
 }
 
 impl BootEvent {
+    /// The order of events that share a timestamp.
+    fn rank(&self) -> u8 {
+        match self {
+            BootEvent::KernelStart { .. } => 0,
+            BootEvent::Kind { .. } => 1,
+            BootEvent::Firmware { .. } => 2,
+            BootEvent::SignInReady { .. } => 3,
+            BootEvent::SignedIn { .. } => 4,
+            BootEvent::TaskbarReady { .. } => 5,
+            BootEvent::AppStarted { .. } => 6,
+            BootEvent::AppFinished { .. } => 7,
+        }
+    }
+
     pub fn time(&self) -> Millis {
         match self {
             BootEvent::KernelStart { time }
@@ -198,8 +212,11 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
 /// One startup app, as Windows started it after sign-in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppLaunch {
-    /// The exe file name, for example `OneDrive.exe`, to match it with its startup entry.
+    /// The exe file name, for example `OneDrive.exe`.
     pub name: String,
+    /// The command as Shell-Core logs it: the end of the command line, from the exe name
+    /// on, for example `OneDrive.exe" /background`. Matched against startup entries.
+    pub command: String,
     pub started: Millis,
     pub finished: Millis,
 }
@@ -275,7 +292,8 @@ const TASKBAR_WITHIN: Millis = 5 * MINUTE;
 /// of the start.
 pub fn assemble(events: &[BootEvent]) -> Vec<Boot> {
     let mut sorted: Vec<&BootEvent> = events.iter().collect();
-    sorted.sort_by_key(|e| e.time());
+    // Records in the same millisecond keep the order in which Windows writes them.
+    sorted.sort_by_key(|e| (e.time(), e.rank()));
     let starts: Vec<Millis> = sorted
         .iter()
         .filter_map(|e| match e {
@@ -347,6 +365,7 @@ fn launches(events: &[&BootEvent], from: Millis, to: Millis) -> Vec<AppLaunch> {
                     let (command, started) = open.remove(i);
                     out.push(AppLaunch {
                         name: exe_name(&command),
+                        command,
                         started,
                         finished: *time,
                     });
@@ -417,10 +436,11 @@ pub fn to_text(boots: &[Boot]) -> String {
         ));
         for a in &b.apps {
             s.push_str(&format!(
-                "A\t{}\t{}\t{}\n",
+                "A\t{}\t{}\t{}\t{}\n",
                 a.started,
                 a.finished,
-                clean(&a.name)
+                clean(&a.name),
+                clean(&a.command)
             ));
         }
     }
@@ -446,13 +466,17 @@ pub fn from_text(text: &str) -> Vec<Boot> {
                     apps: Vec::new(),
                 });
             }
-            ["A", started, finished, name] => {
+            ["A", started, finished, name, rest @ ..] if rest.len() <= 1 => {
                 let (Ok(started), Ok(finished)) = (started.parse(), finished.parse()) else {
                     continue;
                 };
                 if let Some(b) = boots.last_mut() {
                     b.apps.push(AppLaunch {
                         name: (*name).to_string(),
+                        // Files from before the command was kept have only the name.
+                        command: rest
+                            .first()
+                            .map_or_else(|| (*name).to_string(), |c| (*c).to_string()),
                         started,
                         finished,
                     });
@@ -641,6 +665,28 @@ mod tests {
     }
 
     #[test]
+    fn events_in_the_same_millisecond_keep_their_order() {
+        let t = T;
+        let events = vec![
+            BootEvent::AppFinished {
+                time: t + 50_000,
+                command: "a.exe".into(),
+            },
+            BootEvent::AppStarted {
+                time: t + 50_000,
+                command: "a.exe".into(),
+            },
+            BootEvent::SignedIn { time: t + 30_000 },
+            BootEvent::SignInReady { time: t + 30_000 },
+            BootEvent::KernelStart { time: t },
+        ];
+        let b = &assemble(&events)[0];
+        assert_eq!(b.signed_in, Some(t + 30_000));
+        assert_eq!(b.apps.len(), 1);
+        assert_eq!(b.apps[0].ms(), 0);
+    }
+
+    #[test]
     fn system_times() {
         assert_eq!(parse_system_time("1970-01-01T00:00:00.000Z"), Some(0));
         assert_eq!(parse_system_time("1970-01-01T00:00:01Z"), Some(1000));
@@ -679,6 +725,9 @@ mod tests {
         let merged = merge(boots.clone(), vec![later.clone()], 1);
         assert_eq!(merged, vec![later]);
         assert!(from_text("garbage\nB\tx\n").is_empty());
+        // Older files have no command column.
+        let old = "B\t5\t0\t-\t-\t-\t-\nA\t10\t20\tOneDrive.exe\n";
+        assert_eq!(from_text(old)[0].apps[0].command, "OneDrive.exe");
     }
 
     #[test]

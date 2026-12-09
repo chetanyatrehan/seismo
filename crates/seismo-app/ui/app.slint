@@ -188,6 +188,7 @@ export component MainWindow inherits Window {
     callback startup-step(int);
     // A button in the entries table: ("run-user:OneDrive", "switch" or "delay").
     callback startup-act(string, string);
+    callback startup-refresh();
 
     // The page changed, so Rust can fill a page as soon as it is shown.
     callback page-changed();
@@ -465,6 +466,7 @@ export component MainWindow inherits Window {
                     summary: root.startup-summary;
                     step(d) => { root.startup-step(d); }
                     act(id, action) => { root.startup-act(id, action); }
+                    refresh => { root.startup-refresh(); }
                 }
                 if root.page == Page.why: Placeholder { width: parent.width; height: parent.height; title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
                 if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }

@@ -208,17 +208,19 @@ fn folder_entries(places: &Places, source: Source, folder: &std::path::Path) -> 
             }
             let path = e.path();
             let (command, exe) = if file.to_ascii_lowercase().ends_with(".lnk") {
-                let shortcut = std::fs::read(&path)
+                // The shortcut is opened as Windows opens it, with its own arguments and
+                // "Start in" folder, even when its target cannot be read (Store apps,
+                // installer shortcuts). The target is only used for the icon.
+                let target = std::fs::read(&path)
                     .ok()
                     .and_then(|b| startup::parse_lnk(&b))
-                    .unwrap_or_default();
-                let target = shortcut.target.map(|t| expand(&t));
-                let command = match (&target, shortcut.arguments.is_empty()) {
-                    (Some(t), true) => format!("\"{t}\""),
-                    (Some(t), false) => format!("\"{t}\" {}", shortcut.arguments),
-                    (None, _) => path.display().to_string(),
-                };
-                (command, target)
+                    .and_then(|s| s.target)
+                    .map(|t| expand(&t))
+                    .filter(|t| std::path::Path::new(t).is_absolute());
+                let explorer = std::env::var("SystemRoot")
+                    .unwrap_or_else(|_| r"C:\Windows".to_string())
+                    + r"\explorer.exe";
+                (format!("\"{explorer}\" \"{}\"", path.display()), target)
             } else {
                 let p = path.display().to_string();
                 (format!("\"{p}\""), Some(p))
@@ -411,6 +413,17 @@ mod tests {
         // A placeholder file in the test's own Startup folder.
         std::fs::write(folder.join("Placeholder Script.cmd"), "exit\r\n").unwrap();
         std::fs::write(folder.join("desktop.ini"), "").unwrap();
+        // A shortcut whose target cannot be read (as with Store app and installer shortcuts):
+        // it is opened through Explorer, so a delay still starts it.
+        std::fs::write(folder.join("Placeholder Link.lnk"), b"not a real shortcut").unwrap();
+        let link = entries(&places)
+            .into_iter()
+            .find(|e| e.name == "Placeholder Link")
+            .unwrap();
+        assert!(link.command.to_lowercase().contains(r"\explorer.exe"), "{}", link.command);
+        assert!(link.command.ends_with(r#"Placeholder Link.lnk""#), "{}", link.command);
+        assert_eq!(link.exe, None);
+        std::fs::remove_file(folder.join("Placeholder Link.lnk")).unwrap();
 
         let all = entries(&places);
         let run_entry = all.iter().find(|e| e.source == Source::RunUser).unwrap();
