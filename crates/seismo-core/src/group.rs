@@ -6,6 +6,8 @@
 //! - `svchost.exe` is the exception. Each one hosts different Windows services, so each is
 //!   its own row, named after the services it runs: "Service Host: Windows Update".
 //! - The System Idle Process (PID 0) is left out: its "CPU use" is the idle time.
+//! - When two apps have the same name (two exe files with the same description), each row
+//!   shows its exe name under the title, so they can be told apart.
 //!
 //! Each row also gets a section, like Task Manager: apps with a window on the desktop,
 //! background processes, and processes that are part of Windows.
@@ -158,6 +160,18 @@ pub fn group_processes(
         g.io_per_sec += member.io_per_sec;
         g.gpu_percent = (g.gpu_percent + member.gpu_percent).min(100.0);
         g.members.push(member);
+    }
+
+    // Different exe files can carry the same description: XboxService.exe and
+    // GameInputRedistService.exe are both "GameInput".
+    let mut titles: HashMap<String, usize> = HashMap::new();
+    for g in &groups {
+        *titles.entry(g.title.to_lowercase()).or_default() += 1;
+    }
+    for g in &mut groups {
+        if g.id.starts_with("app:") && titles[&g.title.to_lowercase()] > 1 {
+            g.subtitle = Some(g.image_name.clone());
+        }
     }
 
     for g in &mut groups {
@@ -416,6 +430,35 @@ mod tests {
         let (ps, rates, labels) = sample_system();
         let groups = group_processes(&ps, &rates, &labels);
         assert!(groups.iter().any(|g| g.title == "Code.exe"));
+    }
+
+    #[test]
+    fn apps_with_the_same_name_show_their_exe_name() {
+        let ps = vec![
+            proc(10, "XboxService.exe", 1),
+            proc(11, "GameInputRedistService.exe", 1),
+            proc(12, "chrome.exe", 1),
+        ];
+        let mut labels = Labels::default();
+        for exe in ["xboxservice.exe", "gameinputredistservice.exe"] {
+            labels.descriptions.insert(exe.into(), "GameInput".into());
+        }
+        let groups = group_processes(&ps, &HashMap::new(), &labels);
+        let subtitle = |image: &str| {
+            groups
+                .iter()
+                .find(|g| g.image_name == image)
+                .and_then(|g| g.subtitle.clone())
+        };
+        assert_eq!(
+            subtitle("XboxService.exe").as_deref(),
+            Some("XboxService.exe")
+        );
+        assert_eq!(
+            subtitle("GameInputRedistService.exe").as_deref(),
+            Some("GameInputRedistService.exe")
+        );
+        assert_eq!(subtitle("chrome.exe"), None, "unique names get no subtitle");
     }
 
     #[test]
