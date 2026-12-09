@@ -51,6 +51,46 @@ pub fn local_datetime(filetime_value: u64) -> Option<String> {
     ))
 }
 
+/// A local date and time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalTime {
+    pub year: u16,
+    pub month: u16,
+    pub day: u16,
+    pub hour: u16,
+    pub minute: u16,
+    pub second: u16,
+}
+
+/// Milliseconds between 1601-01-01 (the FILETIME epoch) and 1970-01-01.
+const FILETIME_TO_UNIX_MS: i64 = 11_644_473_600_000;
+
+/// A time in milliseconds since 1970 UTC, in the local time zone, with the daylight saving
+/// rules that applied on that date.
+pub fn local_time(unix_ms: i64) -> Option<LocalTime> {
+    let ticks = u64::try_from(unix_ms.checked_add(FILETIME_TO_UNIX_MS)?)
+        .ok()?
+        .checked_mul(10_000)?;
+    let ft = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut utc = SYSTEMTIME::default();
+    // SAFETY: both pointers are to live locals.
+    unsafe { FileTimeToSystemTime(&ft, &mut utc) }.ok()?;
+    let mut local = SYSTEMTIME::default();
+    // SAFETY: None means the current time zone; both pointers are to live locals.
+    unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local) }.ok()?;
+    Some(LocalTime {
+        year: local.wYear,
+        month: local.wMonth,
+        day: local.wDay,
+        hour: local.wHour,
+        minute: local.wMinute,
+        second: local.wSecond,
+    })
+}
+
 /// Whether Windows apps should use the dark theme, from the user's Personalization setting.
 /// `None` if the setting cannot be read.
 pub fn apps_use_dark_theme() -> Option<bool> {
@@ -144,6 +184,25 @@ pub fn windows_dir() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_time_is_within_a_day_of_utc() {
+        // 2026-12-09 10:30:15 UTC. Every time zone is within 14 hours of UTC.
+        let t = local_time(1_796_812_215_000).unwrap();
+        let minutes_utc = 10 * 60 + 30;
+        let minutes_local = i32::from(t.hour) * 60 + i32::from(t.minute);
+        let day_shift = match t.day {
+            9 => 0,
+            10 => 24 * 60,
+            8 => -24 * 60,
+            d => panic!("unexpected day {d}"),
+        };
+        let offset = minutes_local + day_shift - minutes_utc;
+        assert!(offset.abs() <= 14 * 60, "offset {offset} min");
+        assert_eq!(t.second, 15);
+        assert_eq!((t.year, t.month), (2026, 12));
+        assert!(local_time(i64::MIN).is_none());
+    }
 
     #[test]
     fn system_times_count_up() {
