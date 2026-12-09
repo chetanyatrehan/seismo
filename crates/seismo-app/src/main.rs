@@ -605,12 +605,9 @@ fn to_slint_row(r: RowModel, icon: Option<slint::Image>) -> Row {
 
 fn column_of(by: SortBy) -> Column {
     match by {
-        // The table has no process-count column; the count is part of the name.
-        SortBy::Name | SortBy::Processes => Column::Name,
+        SortBy::Name => Column::Name,
         SortBy::Cpu => Column::Cpu,
         SortBy::Memory => Column::Memory,
-        // Disk I/O is not shown as a column.
-        SortBy::Io => Column::Cpu,
         SortBy::Gpu => Column::Gpu,
     }
 }

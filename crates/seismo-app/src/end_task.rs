@@ -107,7 +107,7 @@ pub fn message(name: &str, o: Outcome) -> String {
     }
     if o.needs_admin > 0 {
         parts.push(format!(
-            "{} {} administrator rights; restart Seismo as administrator to end {}.",
+            "{} {} administrator rights; run Seismo as administrator to end {}.",
             processes(o.needs_admin),
             if o.needs_admin == 1 { "needs" } else { "need" },
             if o.needs_admin == 1 { "it" } else { "them" }
@@ -210,7 +210,7 @@ mod tests {
         );
         assert_eq!(
             m,
-            "1 process needs administrator rights; restart Seismo as administrator to end it."
+            "1 process needs administrator rights; run Seismo as administrator to end it."
         );
         assert_eq!(message("x", Outcome::default()), "Nothing to end for x.");
     }

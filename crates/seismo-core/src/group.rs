@@ -240,10 +240,8 @@ fn service_host_label(p: &ProcessSample, labels: &Labels) -> (String, String, Op
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortBy {
     Name,
-    Processes,
     Cpu,
     Memory,
-    Io,
     Gpu,
 }
 
@@ -253,10 +251,8 @@ pub fn sort_groups(groups: &mut [AppGroup], by: SortBy, descending: bool) {
     groups.sort_by(|a, b| {
         let primary = match by {
             SortBy::Name => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
-            SortBy::Processes => a.members.len().cmp(&b.members.len()),
             SortBy::Cpu => a.cpu_percent.total_cmp(&b.cpu_percent),
             SortBy::Memory => a.memory.cmp(&b.memory),
-            SortBy::Io => a.io_per_sec.total_cmp(&b.io_per_sec),
             SortBy::Gpu => a.gpu_percent.total_cmp(&b.gpu_percent),
         };
         let primary = if descending {
