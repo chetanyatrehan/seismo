@@ -1,6 +1,6 @@
 //! The history folder: recording, levels of detail, retention, and reading back.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -27,6 +27,11 @@ pub struct Options {
     pub retention_hours: u32,
     /// The most the history folder may take on disk. The oldest days are deleted first.
     pub cap_bytes: u64,
+    /// Files are only deleted once this many minutes have been recorded since the store
+    /// was opened. A PC can start with a wrong clock (a flat CMOS battery, a restored
+    /// virtual machine) and Windows corrects it a little later; without this wait, a clock
+    /// that is days ahead would make the whole history look old enough to delete.
+    pub settle_minutes: u32,
 }
 
 impl Default for Options {
@@ -34,6 +39,7 @@ impl Default for Options {
         Self {
             retention_hours: 24,
             cap_bytes: 64 * 1024 * 1024,
+            settle_minutes: 10,
         }
     }
 }
@@ -177,12 +183,24 @@ pub struct Store {
     builder: MinuteBuilder,
     detector: Detector,
     last_time: Option<Millis>,
+    /// Summaries and events not written yet because a write failed; tried again with the
+    /// next sample.
+    pending: VecDeque<Pending>,
+    /// Minutes summarised since the store was opened; see [`Options::settle_minutes`].
+    minutes_recorded: u32,
+}
+
+enum Pending {
+    Summary(Summary),
+    /// An event, and when it was found (it goes into that day's minutes file).
+    Event(Event, Millis),
 }
 
 impl Store {
-    /// Opens (or creates) the history in `dir`. `now` is the current time; it decides what
-    /// is old enough to delete. Reads every file once, rebuilds minute summaries that a
-    /// crash left out, and deletes what retention no longer keeps.
+    /// Opens (or creates) the history in `dir`. `now` is the current time. Reads every
+    /// file once and rebuilds minute summaries that a crash left out. Nothing is deleted
+    /// here: old files go once Seismo has recorded for a few minutes (see
+    /// [`Options::settle_minutes`]), so a wrong clock at start-up cannot delete anything.
     pub fn open(dir: &Path, options: Options, now: Millis) -> Result<Store, OpenError> {
         std::fs::create_dir_all(dir)?;
         let lock = lock(&dir.join(LOCK_FILE))?;
@@ -200,6 +218,8 @@ impl Store {
             builder: MinuteBuilder::default(),
             detector: Detector::default(),
             last_time: None,
+            pending: VecDeque::new(),
+            minutes_recorded: 0,
         };
 
         let mut found: Vec<(Level, Millis, String)> = std::fs::read_dir(dir)?
@@ -243,7 +263,10 @@ impl Store {
         let mut rebuild = MinuteBuilder::default();
         for tick in &orphans {
             if floor(tick.time, MINUTE) >= current_minute {
-                store.builder.push(tick);
+                // Normally one minute; more only if the clock went back across the restart.
+                if let Some(summary) = store.builder.push(tick) {
+                    store.write_summary(&summary)?;
+                }
                 store.last_time = Some(tick.time);
             } else if let Some(summary) = rebuild.push(tick) {
                 store.write_summary(&summary)?;
@@ -253,7 +276,7 @@ impl Store {
             store.write_summary(&summary)?;
         }
 
-        store.prune(now);
+        store.prune(now, false);
         Ok(store)
     }
 
@@ -342,7 +365,7 @@ impl Store {
             Ok(offset) => offset,
             Err(e) => {
                 // The file may now end in half a record; reopening cuts it off.
-                self.second_writer = None;
+                self.release_writer(Level::Seconds);
                 return Err(e);
             }
         };
@@ -364,13 +387,32 @@ impl Store {
         let mut minute_ended = false;
         if let Some(summary) = self.builder.push(tick) {
             minute_ended = true;
-            self.write_summary(&summary)?;
+            self.minutes_recorded = self.minutes_recorded.saturating_add(1);
+            self.pending.push_back(Pending::Summary(summary));
         }
         for event in self.detector.push(tick) {
-            self.write_event(&event, tick.time)?;
+            self.pending.push_back(Pending::Event(event, tick.time));
         }
+        self.flush_pending()?;
         if minute_ended {
-            self.prune(tick.time);
+            let settled = self.minutes_recorded >= self.options.settle_minutes;
+            self.prune(tick.time, settled);
+        }
+        Ok(())
+    }
+
+    /// Writes the summaries and events still waiting, oldest first. Stops at the first
+    /// failure, keeping it and the rest for the next try.
+    fn flush_pending(&mut self) -> io::Result<()> {
+        while let Some(next) = self.pending.pop_front() {
+            let result = match &next {
+                Pending::Summary(summary) => self.write_summary(summary),
+                Pending::Event(event, at) => self.write_event(event, *at),
+            };
+            if let Err(e) = result {
+                self.pending.push_front(next);
+                return Err(e);
+            }
         }
         Ok(())
     }
@@ -381,15 +423,16 @@ impl Store {
     pub fn close(&mut self) -> io::Result<()> {
         let now = self.last_time.unwrap_or_else(crate::time::now);
         for event in self.detector.finish() {
-            self.write_event(&event, now)?;
+            self.pending.push_back(Pending::Event(event, now));
         }
-        Ok(())
+        self.flush_pending()
     }
 
-    /// Changes how much is kept, and deletes what is now too old.
+    /// Changes how much is kept, and deletes what is now too old. The user asked for this,
+    /// so it does not wait for [`Options::settle_minutes`].
     pub fn set_options(&mut self, options: Options, now: Millis) {
         self.options = options;
-        self.prune(now);
+        self.prune(now, true);
     }
 
     pub fn options(&self) -> Options {
@@ -586,17 +629,7 @@ impl Store {
         {
             return Ok(*id);
         }
-        // Close the old writer: its names and size go back to the file's entry.
-        let old = match level {
-            Level::Seconds => self.second_writer.take(),
-            Level::Minutes => self.minute_writer.take(),
-        };
-        if let Some((id, w)) = old
-            && let Some(f) = self.files.get_mut(&id)
-        {
-            f.apps = w.apps().clone();
-            f.size = w.file_len();
-        }
+        self.release_writer(level);
         let (writer, _) = Writer::open(&self.dir.join(&name), level.step_secs())?;
         let id = match self.files.iter().find(|(_, f)| f.name == name) {
             Some((id, _)) => *id,
@@ -623,7 +656,31 @@ impl Store {
         Ok(id)
     }
 
+    /// Closes the writer of `level`. Its names and size go back to the file's entry, so
+    /// the file can still be read.
+    fn release_writer(&mut self, level: Level) {
+        let old = match level {
+            Level::Seconds => self.second_writer.take(),
+            Level::Minutes => self.minute_writer.take(),
+        };
+        if let Some((id, w)) = old
+            && let Some(f) = self.files.get_mut(&id)
+        {
+            f.apps = w.apps().clone();
+            f.size = w.file_len();
+        }
+    }
+
+    /// Writes a minute summary, unless that minute already has one (possible when the
+    /// clock went back).
     fn write_summary(&mut self, s: &Summary) -> io::Result<()> {
+        if self
+            .minutes
+            .binary_search_by_key(&s.time, |e| e.point.time)
+            .is_ok()
+        {
+            return Ok(());
+        }
         let file = self.writer_for(Level::Minutes, s.time)?;
         let entries: Vec<AppEntry<'_>> = s
             .apps
@@ -643,7 +700,7 @@ impl Store {
         let offset = match written {
             Ok(offset) => offset,
             Err(e) => {
-                self.minute_writer = None;
+                self.release_writer(Level::Minutes);
                 return Err(e);
             }
         };
@@ -664,18 +721,19 @@ impl Store {
         if let Some((_, w)) = &mut self.minute_writer
             && let Err(e) = w.write_event(event)
         {
-            self.minute_writer = None;
+            self.release_writer(Level::Minutes);
             return Err(e);
         }
         self.events.push(event.clone());
         Ok(())
     }
 
-    /// Deletes files and forgets entries that are no longer kept: one-second files older
-    /// than [`SECONDS_KEPT`], minute files and events older than the retention, files dated
-    /// in the future (the clock was wrong), and the oldest days if the folder is over its
-    /// size cap. Files being written are never deleted.
-    fn prune(&mut self, now: Millis) {
+    /// Forgets entries that are no longer kept and, with `delete`, deletes their files:
+    /// one-second files older than [`SECONDS_KEPT`], minute files older than the
+    /// retention, and the oldest days if the folder is over its size cap. Files being
+    /// written are never deleted, and neither are files dated in the future: the clock may
+    /// be the thing that is wrong, and they go once their time has passed.
+    fn prune(&mut self, now: Millis, delete: bool) {
         let retention = self.options.retention();
         let active: Vec<u32> = [&self.second_writer, &self.minute_writer]
             .into_iter()
@@ -691,8 +749,7 @@ impl Store {
                     Level::Minutes => retention,
                 };
                 let too_old = f.start + f.level.span() <= now - keep_for;
-                let in_future = f.start > now + DAY;
-                !active.contains(id) && (too_old || in_future)
+                delete && !active.contains(id) && too_old
             })
             .map(|(id, _)| *id)
             .collect();
@@ -704,7 +761,7 @@ impl Store {
             .filter(|(id, _)| !doomed.contains(id))
             .map(|(id, f)| self.size_of(*id).unwrap_or(f.size))
             .sum();
-        if total > self.options.cap_bytes {
+        if delete && total > self.options.cap_bytes {
             let mut candidates: Vec<(u32, Level, Millis, u64)> = self
                 .files
                 .iter()
@@ -830,6 +887,14 @@ mod tests {
 
     /// 2026-12-09 10:00:00 UTC.
     const T0: Millis = 1_796_810_400_000;
+
+    /// Options that delete old files right away, for the retention tests.
+    fn eager() -> Options {
+        Options {
+            settle_minutes: 0,
+            ..Options::default()
+        }
+    }
 
     fn app(id: &str, cpu: f32) -> AppSample {
         AppSample {
@@ -992,7 +1057,7 @@ mod tests {
     #[test]
     fn old_files_are_deleted_and_old_entries_forgotten() {
         let dir = TestDir::new("store-retention");
-        let mut store = Store::open(dir.path(), Options::default(), T0).unwrap();
+        let mut store = Store::open(dir.path(), eager(), T0).unwrap();
         run(&mut store, T0, 120, 5.0);
         // 26 hours later, one more minute: yesterday's files are out of the 24 hours.
         let later = T0 + 26 * HOUR;
@@ -1026,7 +1091,7 @@ mod tests {
     #[test]
     fn retention_can_be_shortened() {
         let dir = TestDir::new("store-shorter");
-        let mut store = Store::open(dir.path(), Options::default(), T0).unwrap();
+        let mut store = Store::open(dir.path(), eager(), T0).unwrap();
         run(&mut store, T0, 61, 5.0);
         let now = T0 + 23 * HOUR;
         run(&mut store, now, 61, 5.0);
@@ -1052,6 +1117,7 @@ mod tests {
             Options {
                 retention_hours: 24 * 7,
                 cap_bytes: u64::MAX,
+                settle_minutes: 0,
             },
             T0,
         )
@@ -1073,6 +1139,7 @@ mod tests {
             Options {
                 retention_hours: 24 * 7,
                 cap_bytes: store.disk_bytes() - one_day,
+                settle_minutes: 0,
             },
             T0 + 2 * DAY + MINUTE,
         );
@@ -1082,19 +1149,78 @@ mod tests {
     }
 
     #[test]
-    fn files_dated_in_the_future_are_deleted() {
+    fn files_dated_in_the_future_are_kept() {
         let dir = TestDir::new("store-future");
         {
-            let mut store = Store::open(dir.path(), Options::default(), T0 + 30 * DAY).unwrap();
+            let mut store = Store::open(dir.path(), eager(), T0 + 30 * DAY).unwrap();
             run(&mut store, T0 + 30 * DAY, 61, 5.0);
         }
-        // The clock was 30 days ahead and has been corrected.
-        let mut store = Store::open(dir.path(), Options::default(), T0).unwrap();
+        // The clock was 30 days ahead and has been corrected; or it is wrong now. Either
+        // way the files stay until their time has passed.
+        let mut store = Store::open(dir.path(), eager(), T0).unwrap();
         run(&mut store, T0, 61, 5.0);
         assert_eq!(
             names(dir.path()),
-            vec!["history.lock", "m-20261209.seis", "s-2026120910.seis"]
+            vec![
+                "history.lock",
+                "m-20261209.seis",
+                "m-20270108.seis",
+                "s-2026120910.seis",
+                "s-2027010810.seis"
+            ]
         );
+    }
+
+    #[test]
+    fn a_wrong_clock_at_start_up_deletes_nothing() {
+        let dir = TestDir::new("store-wrong-clock");
+        {
+            let mut store = Store::open(dir.path(), Options::default(), T0).unwrap();
+            run(&mut store, T0, 61, 5.0);
+        }
+        let before = names(dir.path());
+        // The PC starts with its clock two days behind, then 30 days ahead.
+        for now in [T0 - 2 * DAY, T0 + 30 * DAY] {
+            let mut store = Store::open(dir.path(), Options::default(), now).unwrap();
+            // A few minutes of recording, fewer than settle_minutes.
+            run(&mut store, now, 5 * 60, 5.0);
+            drop(store);
+            let after = names(dir.path());
+            for name in &before {
+                assert!(after.contains(name), "{name} was deleted at {now}");
+            }
+        }
+        // Once the clock is right, the 30-days-ahead files from the last run are simply
+        // in the future, and kept.
+        let store = Store::open(dir.path(), Options::default(), T0 + MINUTE).unwrap();
+        assert!(store.earliest().is_some());
+    }
+
+    #[test]
+    fn the_clock_going_back_does_not_duplicate_minutes() {
+        let dir = TestDir::new("store-back");
+        let mut store = Store::open(dir.path(), Options::default(), T0).unwrap();
+        run(&mut store, T0, 10 * 60, 5.0);
+        // The clock steps back 5 minutes and recording goes on.
+        run(&mut store, T0 + 5 * MINUTE, 10 * 60, 5.0);
+        let times: Vec<Millis> = store
+            .points(T0, T0 + HOUR, Resolution::Minutes)
+            .iter()
+            .map(|p| p.time)
+            .collect();
+        let mut unique = times.clone();
+        unique.dedup();
+        assert_eq!(times, unique);
+        drop(store);
+        let store = Store::open(dir.path(), Options::default(), T0 + HOUR).unwrap();
+        let times: Vec<Millis> = store
+            .points(T0, T0 + HOUR, Resolution::Minutes)
+            .iter()
+            .map(|p| p.time)
+            .collect();
+        let mut unique = times.clone();
+        unique.dedup();
+        assert_eq!(times, unique);
     }
 
     #[test]

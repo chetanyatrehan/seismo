@@ -34,6 +34,16 @@ A minute summary has the average and the peak of each total, so a 20-second CPU 
 
 Expected size: about 330 bytes per second (1.2 MB per hour of seconds) and about 330 bytes per minute (under 0.5 MB per day). 24 hours take about 3 MB; 7 days about 6 MB. A hard cap of 64 MB deletes the oldest days first if it is ever reached.
 
+Files are deleted whole, once everything in them is older than the period they are kept for. A minutes file covers a UTC day, so it can stay on disk up to a day longer than its minutes are shown.
+
+**A wrong clock deletes nothing.** A PC can start with a clock that is far off (a flat CMOS battery, a restored virtual machine), and Windows corrects it a little later. Deleting by such a clock would wipe the history. So:
+
+- Opening the history deletes no files.
+- While recording, files are deleted only after 10 minutes have been recorded since Seismo started.
+- Files dated in the future are never deleted for being in the future; they go once their time has passed.
+- Shortening "Keep history for" in Settings deletes at once, because the user asked for it.
+- If the clock steps back while Seismo runs, a minute that already has a summary does not get a second one.
+
 ## File format
 
 Every file starts with a 16-byte header: the magic bytes `SEISMOH\0`, a format version (`u16`, now 1), two reserved bytes and the level's step in seconds (`u32`). Then records follow, each as:
@@ -53,6 +63,10 @@ Percentages are stored in hundredths of a percent (`u16`), memory in KiB (`u32`,
 
 **Lost minutes.** If Seismo is stopped before a minute is summarised (a crash, a forced shutdown), the next start rebuilds the missing minute summaries from the seconds files.
 
+**Failed writes.** If a minute summary or an event cannot be written (for example, the disk is full), it waits in memory and is written with the next sample that succeeds. Seismo shows the problem in Settings and on the Rewind page meanwhile.
+
+**Signing out.** When Windows signs out or shuts down, Seismo writes the events still going on before it is stopped.
+
 ## Events
 
 Spikes are found while recording, with fixed rules:
@@ -67,7 +81,7 @@ The gap between 90% and 80% keeps one long spike from turning into many short on
 
 ## Recording when the window is closed
 
-History is only useful if it has no holes, so closing the window does not stop Seismo: it keeps recording with a small icon in the notification area (the system tray). Measured: about 8 MB of memory and 0.05% CPU. When the window is hidden, Seismo still samples every second but does not build table rows or draw anything. The tray menu has "Open Seismo" and "Quit".
+History is only useful if it has no holes, so closing the window does not stop Seismo: it keeps recording with a small icon in the notification area (the system tray). Measured: about 8 MB of memory and 0.05% CPU. When the window is hidden, Seismo still samples every second but does not build table rows or draw anything. The tray menu has "Open Seismo" and "Quit". If the icon cannot be added (the taskbar is not ready yet at sign-in), Seismo tries again every second and, until it succeeds, minimizes the window instead of hiding it, so Seismo is never running out of reach.
 
 - **Keep recording when the window is closed:** on by default. When off, closing the window quits Seismo.
 - **Start with Windows:** off by default. When on, Seismo adds itself to the current user's `Run` key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) with `--background`, so it starts in the tray after sign-in. No admin rights are needed. Turning it off removes the entry.

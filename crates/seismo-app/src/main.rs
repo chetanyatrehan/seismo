@@ -201,6 +201,8 @@ impl State {
         }
         self.regroup();
         self.record();
+        // If the icon could not be added (the taskbar was not ready at sign-in), try again.
+        self.update_tray();
         self.update_ui(ui);
     }
 
@@ -702,14 +704,19 @@ impl State {
         self.message = Some((text, Instant::now()));
     }
 
-    /// Whether closing the window should keep Seismo running in the notification area.
-    fn stays_in_tray(&self) -> bool {
-        (self.settings.keep_in_tray || self.background) && self.tray.is_some()
+    /// Whether Seismo should keep running when its window is closed.
+    fn keeps_running(&self) -> bool {
+        self.settings.keep_in_tray || self.background
+    }
+
+    /// Whether its icon is in the notification area, so the window can be hidden.
+    fn has_tray_icon(&self) -> bool {
+        self.tray.as_ref().is_some_and(Tray::is_shown)
     }
 
     /// Shows the icon when Seismo should have one, and removes it otherwise.
     fn update_tray(&mut self) {
-        let want = self.settings.keep_in_tray || self.background;
+        let want = self.keeps_running();
         if let Some(tray) = &mut self.tray {
             if want {
                 let _ = tray.show();
@@ -970,6 +977,15 @@ fn main() -> Result<(), slint::PlatformError> {
                 // with a menu open: act on them a moment later, from the event loop.
                 let weak = weak.clone();
                 let st = st2.clone();
+                if event == TrayEvent::EndSession {
+                    // Windows ends the process right after this returns: write the events
+                    // that are still going on now. The state is free unless Windows signs
+                    // out in the middle of other work, which the history survives anyway.
+                    if let Ok(mut s) = st2.try_borrow_mut() {
+                        s.recorder.stop();
+                    }
+                    return;
+                }
                 Timer::single_shot(Duration::ZERO, move || {
                     let Some(ui) = weak.upgrade() else { return };
                     match event {
@@ -978,15 +994,21 @@ fn main() -> Result<(), slint::PlatformError> {
                             st.borrow_mut().shut_down();
                             let _ = slint::quit_event_loop();
                         }
+                        TrayEvent::EndSession => {}
                     }
                 });
             },
         );
-        {
+        let unreachable = {
             let mut s = st.borrow_mut();
             s.tray = tray.ok();
             s.update_tray();
             s.update_ui(&ui);
+            // Started in the background but there is no icon window to open it from.
+            s.background && s.tray.is_none()
+        };
+        if unreachable {
+            let _ = ui.show();
         }
         repair_autostart();
     });
@@ -1000,13 +1022,20 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
-    // Closing the window keeps Seismo recording in the notification area, if it has an
-    // icon there; otherwise it quits.
+    // Closing the window keeps Seismo recording in the notification area. Without an icon
+    // there (it could not be added), the window is minimized instead, so Seismo stays
+    // reachable; with "keep recording" off, Seismo quits.
     let weak = ui.as_weak();
     let st = state.clone();
     ui.window().on_close_requested(move || {
         let mut s = st.borrow_mut();
-        if s.stays_in_tray() {
+        if s.keeps_running() && !s.has_tray_icon() {
+            if let Some(ui) = weak.upgrade() {
+                ui.window().set_minimized(true);
+            }
+            return CloseRequestResponse::KeepWindowShown;
+        }
+        if s.keeps_running() {
             if !s.settings.tray_note_shown {
                 if let Some(tray) = &s.tray {
                     tray.notify(

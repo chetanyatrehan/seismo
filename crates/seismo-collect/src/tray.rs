@@ -20,7 +20,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, DestroyMenu, DestroyWindow, GetSystemMetrics, HICON, LR_DEFAULTCOLOR,
     MF_SEPARATOR, MF_STRING, PostMessageW, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON,
     SetForegroundWindow, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-    WINDOW_EX_STYLE, WM_APP, WM_CONTEXTMENU, WM_NULL, WNDCLASSW, WS_OVERLAPPED,
+    WINDOW_EX_STYLE, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_ENDSESSION, WM_NULL, WNDCLASSW,
+    WS_OVERLAPPED,
 };
 use windows::core::{PCWSTR, w};
 
@@ -43,6 +44,9 @@ pub enum TrayEvent {
     Open,
     /// "Quit Seismo" in the icon's menu.
     Quit,
+    /// Windows is signing out or shutting down. The process ends as soon as the handler
+    /// returns, so the handler must finish its work at once, not schedule it.
+    EndSession,
 }
 
 /// The app's handler for the icon's events.
@@ -50,8 +54,11 @@ type Handler = Box<dyn Fn(TrayEvent)>;
 
 thread_local! {
     static HANDLER: RefCell<Option<Handler>> = RefCell::new(None);
-    /// The icon as last added, to add it again when Explorer restarts.
+    /// The icon that should be shown, to add it again when Explorer restarts or when the
+    /// first try failed (the taskbar may not be ready yet at sign-in).
     static ADDED: RefCell<Option<NOTIFYICONDATAW>> = const { RefCell::new(None) };
+    /// Whether the icon is in the notification area now.
+    static SHOWN: Cell<bool> = const { Cell::new(false) };
     static TASKBAR_CREATED: Cell<u32> = const { Cell::new(0) };
 }
 
@@ -68,7 +75,6 @@ pub struct Tray {
     hwnd: HWND,
     icon: HICON,
     tooltip: String,
-    shown: bool,
 }
 
 /// The size Windows wants for small icons such as the tray icon, in pixels: 16 at 100%
@@ -138,7 +144,6 @@ impl Tray {
             hwnd,
             icon,
             tooltip: tooltip.to_string(),
-            shown: false,
         })
     }
 
@@ -156,37 +161,37 @@ impl Tray {
         d
     }
 
-    /// Shows the icon. Showing it again does nothing.
+    /// Shows the icon. Showing it again does nothing. If it fails, the icon is added as
+    /// soon as Explorer says the taskbar is ready, and calling this again retries.
     pub fn show(&mut self) -> windows::core::Result<()> {
-        if self.shown {
+        if self.is_shown() {
             return Ok(());
         }
         let d = self.data();
-        add(&d)?;
         ADDED.with(|a| *a.borrow_mut() = Some(d));
-        self.shown = true;
-        Ok(())
+        add(&d)
     }
 
     /// Removes the icon. The hidden window stays.
     pub fn hide(&mut self) {
-        if !self.shown {
+        ADDED.with(|a| *a.borrow_mut() = None);
+        if !self.is_shown() {
             return;
         }
         let d = self.data();
         // SAFETY: `d` is a live, fully set up NOTIFYICONDATAW for the icon added in `show`.
         let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &d) };
-        ADDED.with(|a| *a.borrow_mut() = None);
-        self.shown = false;
+        SHOWN.with(|s| s.set(false));
     }
 
+    /// Whether the icon is in the notification area now.
     pub fn is_shown(&self) -> bool {
-        self.shown
+        SHOWN.with(Cell::get)
     }
 
     /// A one-time notification next to the icon, for example that Seismo keeps running.
     pub fn notify(&self, title: &str, text: &str) {
-        if !self.shown {
+        if !self.is_shown() {
             return;
         }
         let mut d = self.data();
@@ -202,6 +207,7 @@ impl Tray {
 impl Drop for Tray {
     fn drop(&mut self) {
         self.hide();
+        SHOWN.with(|s| s.set(false));
         HANDLER.with(|h| *h.borrow_mut() = None);
         // SAFETY: the window was created by `new` on this thread and is destroyed once.
         let _ = unsafe { DestroyWindow(self.hwnd) };
@@ -211,10 +217,15 @@ impl Drop for Tray {
 }
 
 /// Adds the icon and asks for the version 4 behaviour (one message per click, with the
-/// position for the menu).
+/// position for the menu). An icon that is already there counts as added.
 fn add(d: &NOTIFYICONDATAW) -> windows::core::Result<()> {
     // SAFETY: `d` is a live, fully set up NOTIFYICONDATAW.
-    unsafe { Shell_NotifyIconW(NIM_ADD, d) }.ok()?;
+    let added = unsafe { Shell_NotifyIconW(NIM_ADD, d) }.as_bool();
+    // SAFETY: as above; succeeds only if the icon exists already.
+    if !added && !unsafe { Shell_NotifyIconW(NIM_MODIFY, d) }.as_bool() {
+        return Err(windows::core::Error::from_thread());
+    }
+    SHOWN.with(|s| s.set(true));
     let mut v = *d;
     v.Anonymous.uVersion = NOTIFYICON_VERSION_4;
     // SAFETY: as above, with the version field set.
@@ -255,13 +266,22 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             emit(TrayEvent::Open);
             LRESULT(0)
         }
+        // Programs such as `taskkill` (without /F) or an installer ask every window to
+        // close. This hidden window must stay: Seismo would keep running without an icon.
+        WM_CLOSE => LRESULT(0),
+        WM_ENDSESSION => {
+            if wparam.0 != 0 {
+                emit(TrayEvent::EndSession);
+            }
+            LRESULT(0)
+        }
         m if m != 0 && m == TASKBAR_CREATED.with(Cell::get) => {
-            // Explorer restarted and lost every icon: add Seismo's again.
-            ADDED.with(|a| {
-                if let Some(d) = a.borrow().as_ref() {
-                    let _ = add(d);
-                }
-            });
+            // Explorer (re)started and has no icons: add Seismo's again.
+            SHOWN.with(|s| s.set(false));
+            let wanted = ADDED.with(|a| *a.borrow());
+            if let Some(d) = wanted {
+                let _ = add(&d);
+            }
             LRESULT(0)
         }
         // SAFETY: passes the message on unchanged, as every window procedure must.
