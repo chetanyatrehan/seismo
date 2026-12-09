@@ -27,6 +27,22 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $cores = [Environment]::ProcessorCount
+
+# Seismo runs as one copy per session: a running Seismo (for example in the notification
+# area) would take each start over, and nothing would be measured.
+foreach ($path in $Exe) {
+    $base = [IO.Path]::GetFileNameWithoutExtension($path)
+    if (Get-Process -Name $base -ErrorAction SilentlyContinue) {
+        throw "$base is already running. Quit it (right-click its icon in the notification area, Quit Seismo) and run the benchmark again."
+    }
+}
+# Record into a fresh folder, so the measurement does not depend on, or add to, the real
+# history. Set SEISMO_HISTORY_DIR yourself to measure with an existing history.
+if (-not $env:SEISMO_HISTORY_DIR) {
+    $env:SEISMO_HISTORY_DIR = Join-Path ([IO.Path]::GetTempPath()) "seismo-bench-history"
+    Remove-Item -Recurse -Force $env:SEISMO_HISTORY_DIR -ErrorAction SilentlyContinue
+    $benchHistory = $true
+}
 # Reads screen pixels to see when the window shows the paper background, which every
 # Seismo screen starts with. The script is DPI aware so pixel positions are exact.
 Add-Type -TypeDefinition @'
@@ -195,4 +211,8 @@ if ($Markdown) {
     $lines = @('| ' + ($cols -join ' | ') + ' |', '| ' + (($cols | ForEach-Object { '---' }) -join ' | ') + ' |')
     foreach ($r in $results) { $lines += '| ' + (($cols | ForEach-Object { $r.$_ }) -join ' | ') + ' |' }
     Set-Content -Path $Markdown -Value $lines -Encoding utf8
+}
+if ($benchHistory) {
+    Remove-Item -Recurse -Force $env:SEISMO_HISTORY_DIR -ErrorAction SilentlyContinue
+    Remove-Item Env:SEISMO_HISTORY_DIR
 }
