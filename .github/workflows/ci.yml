@@ -69,7 +69,8 @@ jobs:
       - name: Sizes
         shell: pwsh
         run: |
-          foreach ($f in (Get-Item target/release/seismo.exe), (Get-ChildItem dist -File | Where-Object Extension -in '.exe', '.zip')) {
+          $files = @(Get-Item target/release/seismo.exe) + @(Get-ChildItem dist -File | Where-Object Extension -in '.exe', '.zip')
+          foreach ($f in $files) {
             "$($f.Name): $([math]::Round($f.Length / 1KB, 1)) KB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
           }
 
