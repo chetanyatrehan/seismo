@@ -22,7 +22,7 @@ The Ports and Services pages are removed from the sidebar, with their placeholde
 | Group | Commands |
 | --- | --- |
 | Go to | Live view (1), Rewind (2), Startup (3), Why is my PC slow? (4), Alerts, Settings |
-| Apps | For every running app: "Show *app*" (selects it in the live view) and "End *app*…" (opens the usual end-task confirmation, which refuses protected processes) |
+| Apps | For every running app except Seismo itself: "Show *app*" (selects it in the live view) and "End *app*…" (opens the usual end-task confirmation, which refuses protected processes) |
 | Rewind | Show the last hour, 6 hours or 24 hours (3 and 7 days when kept), and each spike of the last 24 hours |
 | Settings | Dark or light look, graphs on or off, alerts on or off |
 | Seismo | Refresh the startup list, Delete history… (with its confirmation), Quit Seismo |
@@ -34,7 +34,7 @@ Nothing in the palette changes the PC without the confirmation the same action h
 Pure rules in `palette.rs`, tested without the UI:
 
 - Each command has a title and extra words people may type (for example "theme" for the dark look, "slow", "problem" for the Why page).
-- A query matches when its characters appear in order (so "wsl" finds "Why is my PC **sl**ow"); spaces separate words that must all match.
+- A query matches when its characters appear in order (so "wsl" finds "**W**hy is my PC **sl**ow"); spaces separate words that must all match. Of all the ways the letters can be found, the best one counts: letters at the start of a word, or next to each other, count more.
 - The best matches come first: the whole title starting with the query, then a word starting with it, then letters next to each other, then letters apart. Ties keep the groups' order, and apps by their CPU use.
 - With no query, the palette shows the pages, the main actions and the five busiest apps.
 - At most 50 results are listed.
@@ -42,4 +42,4 @@ Pure rules in `palette.rs`, tested without the UI:
 ## Consequences
 
 - The palette reads the live view's apps when it opens; the list does not change while it is open.
-- Keys: Ctrl+K anywhere; in the palette Up, Down, Page Up, Page Down, Home, End, Enter and Esc.
+- Keys: Ctrl+K anywhere (again to close); in the palette Up, Down, Page Up, Page Down, Enter and Esc. Home and End stay with the search box, where they move the cursor.

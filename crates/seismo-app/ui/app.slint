@@ -6,8 +6,9 @@ import { Btn, ConfirmDialog, Switch, Choice } from "controls.slint";
 import { RewindPage, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow } from "rewind.slint";
 import { StartupPage, FigureData, BarData, EntryData } from "startup.slint";
 import { WhyPage, AlertsPage, FindingData, FindingAppData, CheckData, EarlierData, AlertLogData } from "why.slint";
+import { CommandPalette, PaletteItem } from "palette.slint";
 
-export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow, FigureData, BarData, EntryData, FindingData, FindingAppData, CheckData, EarlierData, AlertLogData }
+export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow, FigureData, BarData, EntryData, FindingData, FindingAppData, CheckData, EarlierData, AlertLogData, PaletteItem }
 
 // One labelled value in the details pane.
 export struct Field {
@@ -76,18 +77,6 @@ component FilterBox inherits Rectangle {
             border-radius: 3px;
             Num { text: "/"; font-size: 11px; color: Theme.ink-2; horizontal-alignment: center; }
         }
-    }
-}
-
-component Placeholder inherits Rectangle {
-    in property <string> title;
-    in property <string> text;
-    VerticalLayout {
-        padding: 20px;
-        spacing: 8px;
-        alignment: start;
-        Text { text: root.title; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; }
-        Text { text: root.text; color: Theme.ink-2; wrap: word-wrap; }
     }
 }
 
@@ -218,6 +207,22 @@ export component MainWindow inherits Window {
     in property <string> alert-note;
     callback alerts-changed();
 
+    // The command palette (Ctrl+K).
+    in-out property <bool> palette-visible;
+    in property <[PaletteItem]> palette-items;
+    in-out property <int> palette-selected;
+    callback palette-open();
+    callback palette-edited(string);
+    callback palette-run(int);
+    callback palette-close();
+    changed palette-visible => {
+        if (self.palette-visible) {
+            palette.open();
+        } else {
+            keys.focus();
+        }
+    }
+
     // The page changed, so Rust can fill a page as soon as it is shown.
     callback page-changed();
     changed page => { root.page-changed(); }
@@ -241,6 +246,11 @@ export component MainWindow inherits Window {
     callback menu(string, string);
 
     // Empties the filter box without its "edited" callback (Rust has cleared the filter).
+    // For screenshots: types into the open command palette.
+    public function palette-type(text: string) {
+        palette.type-text(text);
+    }
+
     public function reset-filter() {
         filter.reset();
     }
@@ -262,6 +272,16 @@ export component MainWindow inherits Window {
         // Seen before the focused element: the arrow keys move the selection even while
         // typing in the filter box, and Enter there jumps to the list.
         capture-key-pressed(event) => {
+            // Ctrl+K opens the command palette from anywhere, also from the filter box.
+            if (event.modifiers.control && !event.modifiers.alt && (event.text == "k" || event.text == "K")) {
+                if (root.palette-visible) {
+                    root.palette-close();
+                } else if (!root.dialog-visible) {
+                    root.palette-open();
+                }
+                return accept;
+            }
+            if (root.palette-visible) { return reject; }
             if (root.dialog-visible) { return reject; }
             if (root.page == Page.rewind) {
                 if (event.text == Key.LeftArrow) { root.rewind-step(-1, event.modifiers.shift); return accept; }
@@ -301,8 +321,6 @@ export component MainWindow inherits Window {
                     if (event.text == "2") { root.page = Page.rewind; return accept; }
                     if (event.text == "3") { root.page = Page.startup; return accept; }
                     if (event.text == "4") { root.page = Page.why; return accept; }
-                    if (event.text == "5") { root.page = Page.ports; return accept; }
-                    if (event.text == "6") { root.page = Page.services; return accept; }
                 }
                 return reject;
             }
@@ -327,8 +345,6 @@ export component MainWindow inherits Window {
                 if (event.text == "2") { root.page = Page.rewind; return accept; }
                 if (event.text == "3") { root.page = Page.startup; return accept; }
                 if (event.text == "4") { root.page = Page.why; return accept; }
-                if (event.text == "5") { root.page = Page.ports; return accept; }
-                if (event.text == "6") { root.page = Page.services; return accept; }
             }
             reject
         }
@@ -514,8 +530,6 @@ export component MainWindow inherits Window {
                     show(id) => { root.why-show(id); }
                     open-event(i) => { root.why-open-event(i); }
                 }
-                if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
-                if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
                 if root.page == Page.alerts: AlertsPage {
                     width: parent.width;
                     height: parent.height;
@@ -712,6 +726,17 @@ export component MainWindow inherits Window {
             }
         }
         cancel => { root.cancel-end(); }
+    }
+
+    palette := CommandPalette {
+        width: parent.width;
+        height: parent.height;
+        visible: root.palette-visible;
+        items: root.palette-items;
+        selected <=> root.palette-selected;
+        edited(text) => { root.palette-edited(text); }
+        run(i) => { root.palette-run(i); }
+        close => { root.palette-close(); }
     }
 
     init => { keys.focus(); }

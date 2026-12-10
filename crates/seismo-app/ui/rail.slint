@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 
-export enum Page { live, rewind, startup, why, ports, services, alerts, settings }
+export enum Page { live, rewind, startup, why, alerts, settings }
 
 component NavItem inherits Rectangle {
     in property <image> icon;
@@ -70,8 +70,6 @@ export component Rail inherits Rectangle {
         NavItem { icon: @image-url("icons/clock.svg"); label: "Rewind"; key: "2"; active: root.page == Page.rewind; clicked => { root.page = Page.rewind; } }
         NavItem { icon: @image-url("icons/power.svg"); label: "Startup"; key: "3"; active: root.page == Page.startup; clicked => { root.page = Page.startup; } }
         NavItem { icon: @image-url("icons/info.svg"); label: "Why slow?"; key: "4"; active: root.page == Page.why; clicked => { root.page = Page.why; } }
-        NavItem { icon: @image-url("icons/terminal.svg"); label: "Ports"; key: "5"; active: root.page == Page.ports; clicked => { root.page = Page.ports; } }
-        NavItem { icon: @image-url("icons/server.svg"); label: "Services"; key: "6"; active: root.page == Page.services; clicked => { root.page = Page.services; } }
         Rectangle { vertical-stretch: 1; }
         Rectangle { height: 1px; background: Theme.rule; }
         NavItem { icon: @image-url("icons/bell.svg"); label: "Alerts"; key: root.alerts-on ? "on" : "off"; active: root.page == Page.alerts; clicked => { root.page = Page.alerts; } }

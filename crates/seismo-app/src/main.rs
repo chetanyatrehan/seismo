@@ -11,6 +11,7 @@
 
 mod app_icon;
 mod end_task;
+mod palette;
 mod recording;
 mod rewind;
 mod rewind_page;
@@ -66,7 +67,7 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{Column, Field, MainWindow, Page, Row, StripData, Theme};
+use ui::{Column, Field, MainWindow, Page, PaletteItem, Row, StripData, Theme};
 
 /// The name of the mutex that keeps Seismo to one copy per sign-in session.
 const INSTANCE_NAME: &str = "Seismo.SingleInstance";
@@ -113,6 +114,10 @@ struct State {
     started: Instant,
     /// The last notification was an alert, so clicking it opens "Why is my PC slow?".
     last_note_was_alert: bool,
+    /// The command palette's commands while it is open, and the ones listed.
+    palette: Vec<palette::Command>,
+    palette_shown: Vec<usize>,
+    palette_items: Rc<VecModel<PaletteItem>>,
 }
 
 /// How many new app icons are read per update; the rest follow in the next seconds.
@@ -154,6 +159,9 @@ impl State {
             background,
             started: Instant::now(),
             last_note_was_alert: false,
+            palette: Vec::new(),
+            palette_shown: Vec::new(),
+            palette_items: Rc::new(VecModel::default()),
         }
     }
 
@@ -283,6 +291,149 @@ impl State {
         }
     }
 
+    /// Opens the command palette with the commands that fit now.
+    fn palette_open(&mut self, ui: &MainWindow) {
+        let now = seismo_history::time::now();
+        let now_local = now + rewind_page::local_offset(now);
+        let events: Vec<palette::EventItem> = self
+            .recorder
+            .store()
+            .map(seismo_history::Store::events)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|e| e.end >= now - seismo_history::time::DAY)
+            .rev()
+            .map(|e| {
+                let what = if e.app_title.is_empty() {
+                    rewind::event_label(&e)
+                } else {
+                    format!("{} · {}", rewind::event_label(&e), e.app_title)
+                };
+                let when = rewind::when(
+                    e.start + rewind_page::local_offset(e.start),
+                    now_local,
+                    false,
+                );
+                palette::EventItem {
+                    start: e.start,
+                    metric: e.metric,
+                    label: format!("{what}, {}", when.to_lowercase()),
+                }
+            })
+            .collect();
+        self.palette = palette::commands(&palette::Context {
+            groups: &self.all_groups,
+            own_pid: std::process::id(),
+            dark: ui.global::<Theme>().get_dark(),
+            graphs: self.settings.show_graphs,
+            alerts: self.settings.alerts_on,
+            spans: rewind::spans_for(self.settings.retention_hours),
+            events: &events,
+        });
+        self.palette_edited(ui, "");
+        ui.set_palette_visible(true);
+    }
+
+    /// Lists the commands that match what was typed, the best first.
+    fn palette_edited(&mut self, ui: &MainWindow, query: &str) {
+        self.palette_shown = palette::search(query, &self.palette);
+        self.palette_items.set_vec(
+            self.palette_shown
+                .iter()
+                .map(|&i| {
+                    let c = &self.palette[i];
+                    PaletteItem {
+                        group: c.group.label().into(),
+                        title: c.title.clone().into(),
+                        hint: c.hint.clone().into(),
+                    }
+                })
+                .collect::<Vec<_>>(),
+        );
+        ui.set_palette_selected(0);
+    }
+
+    fn palette_close(&mut self, ui: &MainWindow) {
+        ui.set_palette_visible(false);
+        self.palette.clear();
+        self.palette_shown.clear();
+    }
+
+    /// Runs the listed command at `i`. Anything that ends an app or deletes data goes
+    /// through the same confirmation as elsewhere.
+    fn palette_run(&mut self, ui: &MainWindow, i: usize) {
+        let Some(action) = self
+            .palette_shown
+            .get(i)
+            .and_then(|&n| self.palette.get(n))
+            .map(|c| c.action.clone())
+        else {
+            return;
+        };
+        self.palette_close(ui);
+        use palette::{Action, PageId};
+        match action {
+            Action::Page(p) => ui.set_page(match p {
+                PageId::Live => Page::Live,
+                PageId::Rewind => Page::Rewind,
+                PageId::Startup => Page::Startup,
+                PageId::Why => Page::Why,
+                PageId::Alerts => Page::Alerts,
+                PageId::Settings => Page::Settings,
+            }),
+            Action::ShowApp(id) => self.show_in_live(ui, &id),
+            Action::EndApp(id) => {
+                self.show_in_live(ui, &id);
+                self.request_end(ui, false);
+            }
+            Action::RewindSpan(n) => {
+                self.rewind.choose_span(n);
+                self.rewind.go_live();
+                ui.set_page(Page::Rewind);
+            }
+            Action::RewindEvent(start, metric) => {
+                self.rewind.show_event(start, metric);
+                ui.set_page(Page::Rewind);
+            }
+            Action::ToggleTheme => {
+                let theme = if ui.global::<Theme>().get_dark() {
+                    ThemeChoice::Light
+                } else {
+                    ThemeChoice::Dark
+                };
+                apply_theme(ui, theme);
+                self.settings.theme = theme;
+                self.settings.save();
+            }
+            Action::ToggleGraphs => {
+                self.settings.show_graphs = !self.settings.show_graphs;
+                ui.set_show_graphs(self.settings.show_graphs);
+                self.settings.save();
+            }
+            Action::ToggleAlerts => {
+                self.settings.alerts_on = !self.settings.alerts_on;
+                show_alert_settings(ui, &self.settings);
+                self.settings.save();
+                self.update_tray();
+                let note = if self.settings.alerts_on {
+                    "Alerts are on. Choose which ones on the Alerts page."
+                } else {
+                    "Alerts are off."
+                };
+                self.note(ui, note.to_string());
+            }
+            Action::RefreshStartup => {
+                self.startup.refresh();
+                ui.set_page(Page::Startup);
+            }
+            Action::DeleteHistory => self.request_clear_history(ui),
+            Action::Quit => {
+                self.shut_down();
+                let _ = slint::quit_event_loop();
+            }
+        }
+    }
+
     /// The note under the Alerts page's switches.
     fn alert_note(&self) -> String {
         if !self.settings.alerts_on {
@@ -342,7 +493,6 @@ impl State {
                     self.render_startup(ui);
                 }
             }
-            _ => self.render_status(ui),
         }
     }
 
@@ -423,7 +573,7 @@ impl State {
         ui.set_mem_total(format!("{:.0}%", self.mem.last()).into());
         ui.set_gpu_total(format!("{:.0}%", self.gpu.last()).into());
         let left = self.message_or(
-            "Right-click an app for more actions. Press / to filter, Delete to end the selected app.",
+            "Right-click an app for more actions. Press / to filter, Delete to end the selected app, Ctrl+K for every command.",
         );
         ui.set_status_left(left.into());
         ui.set_status_right(
@@ -462,7 +612,7 @@ impl State {
         } else if ui.get_page() == Page::Startup {
             "Turning an entry off or delaying it can be undone here at any time.".to_string()
         } else {
-            "Press 1 for the live view.".to_string()
+            "Press Ctrl+K for every command, or 1 for the live view.".to_string()
         };
         let left = self.message_or(&hint);
         ui.set_status_left(left.into());
@@ -1129,6 +1279,7 @@ fn main() -> Result<(), slint::PlatformError> {
         s.rewind.bind(&ui);
         s.startup.bind(&ui);
         s.why.bind(&ui);
+        ui.set_palette_items(ModelRc::from(s.palette_items.clone()));
     }
     // The first frame shows real rows: one sample now, rates from the next one.
     {
@@ -1342,6 +1493,53 @@ fn main() -> Result<(), slint::PlatformError> {
             s.poll_startup(&ui);
         }
     });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_palette_open(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().palette_open(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_palette_edited(move |text| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().palette_edited(&ui, &text);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_palette_run(move |i| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().palette_run(&ui, i.max(0) as usize);
+        }
+    });
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_palette_close(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().palette_close(&ui);
+        }
+    });
+
+    // SEISMO_PALETTE opens the palette with this text typed, for screenshots.
+    if let Ok(query) = std::env::var("SEISMO_PALETTE") {
+        let weak = ui.as_weak();
+        let st = state.clone();
+        Timer::single_shot(Duration::from_millis(1_500), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            st.borrow_mut().palette_open(&ui);
+            // Typed a moment later, after the palette has opened and emptied its box; the
+            // state is not borrowed here, because typing calls back into it.
+            let weak = ui.as_weak();
+            Timer::single_shot(Duration::from_millis(200), move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.invoke_palette_type(query.as_str().into());
+                }
+            });
+        });
+    }
 
     let weak = ui.as_weak();
     let st = state.clone();

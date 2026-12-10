@@ -1,0 +1,188 @@
+import { Theme, Num } from "theme.slint";
+
+// One command in the palette's list.
+export struct PaletteItem {
+    group: string,
+    title: string,
+    hint: string,
+}
+
+// The command palette (Ctrl+K): a search box over the window and the commands that match.
+// Up and Down pick a command, Enter runs it, Esc or a click outside closes it.
+export component CommandPalette inherits Rectangle {
+    in property <[PaletteItem]> items;
+    in-out property <int> selected;
+    callback edited(string);
+    callback run(int);
+    callback close();
+
+    property <length> row-height: 38px;
+    property <int> visible-rows: 9;
+
+    // Puts the cursor in the search box, emptied.
+    public function open() {
+        input.text = "";
+        input.focus();
+        list.content-y = 0;
+    }
+
+    // Types `text` into the search box, as if the user had.
+    public function type-text(text: string) {
+        input.text = text;
+        root.edited(text);
+    }
+
+    // Keeps the chosen row in view.
+    function reveal() {
+        if (root.selected * root.row-height < -list.content-y) {
+            list.content-y = -root.selected * root.row-height;
+        }
+        if ((root.selected + 1) * root.row-height > -list.content-y + list.height) {
+            list.content-y = -((root.selected + 1) * root.row-height - list.height);
+        }
+    }
+
+    function step(by: int) {
+        if (root.items.length == 0) {
+            return;
+        }
+        root.selected = max(0, min(root.items.length - 1, root.selected + by));
+        root.reveal();
+    }
+
+    background: Theme.scrim;
+
+    // A click outside the panel closes the palette.
+    TouchArea { clicked => { root.close(); } }
+
+    panel := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 72px;
+        width: min(620px, parent.width - 40px);
+        height: layout.preferred-height;
+        background: Theme.sheet;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        border-radius: 6px;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: Theme.shadow;
+        clip: true;
+        // Clicks on the panel stay on the panel.
+        TouchArea { }
+
+        layout := VerticalLayout {
+            HorizontalLayout {
+                height: 46px;
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 10px;
+                Image { source: @image-url("icons/search.svg"); width: 16px; colorize: Theme.ink-2; vertical-alignment: center; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    keys := FocusScope {
+                        capture-key-pressed(event) => {
+                            if (event.text == Key.UpArrow) { root.step(-1); return accept; }
+                            if (event.text == Key.DownArrow) { root.step(1); return accept; }
+                            if (event.text == Key.PageUp) { root.step(-root.visible-rows); return accept; }
+                            if (event.text == Key.PageDown) { root.step(root.visible-rows); return accept; }
+                            if (event.text == Key.Return) {
+                                if (root.items.length > 0) { root.run(root.selected); }
+                                return accept;
+                            }
+                            if (event.text == Key.Escape) { root.close(); return accept; }
+                            reject
+                        }
+                        input := TextInput {
+                            width: 100%;
+                            height: 100%;
+                            vertical-alignment: center;
+                            font-size: 15px;
+                            color: Theme.ink;
+                            selection-background-color: Theme.text-selection;
+                            accessible-role: text-input;
+                            accessible-label: "Command palette: type to find a page, an app or an action";
+                            edited => {
+                                root.edited(self.text);
+                                list.content-y = 0;
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Type a page, an app or an action";
+                        font-size: 15px;
+                        color: Theme.ink-3;
+                        vertical-alignment: center;
+                        visible: input.text == "";
+                        width: 100%;
+                        height: 100%;
+                    }
+                }
+                Num { text: "Esc"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+            }
+            Rectangle { height: 1px; background: Theme.rule-strong; }
+
+            if root.items.length == 0: HorizontalLayout {
+                padding: 14px;
+                Text { text: "No command matches."; color: Theme.ink-2; }
+            }
+            list := Flickable {
+                height: min(root.items.length, root.visible-rows) * root.row-height;
+                VerticalLayout {
+                    for item[i] in root.items: Rectangle {
+                        height: root.row-height;
+                        background: i == root.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: item.group + ": " + item.title + (item.hint == "" ? "" : ", " + item.hint);
+                        accessible-item-selected: i == root.selected;
+                        accessible-action-default => { root.run(i); }
+                        Rectangle {
+                            x: 0;
+                            width: 3px;
+                            background: Theme.red;
+                            visible: i == root.selected;
+                        }
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 12px;
+                            Num {
+                                width: 64px;
+                                text: item.group;
+                                font-family: Theme.mono;
+                                font-size: 11px;
+                                color: Theme.ink-3;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: item.title;
+                                color: Theme.ink;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Num {
+                                text: item.hint;
+                                font-family: Theme.mono;
+                                font-size: 11.5px;
+                                color: Theme.ink-2;
+                                vertical-alignment: center;
+                            }
+                        }
+                        touch := TouchArea {
+                            clicked => { root.run(i); }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.rule; }
+            HorizontalLayout {
+                height: 28px;
+                padding-left: 14px;
+                spacing: 16px;
+                Num { text: "↑ ↓ choose"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                Num { text: "Enter run"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+                Num { text: "Esc close"; font-family: Theme.mono; font-size: 11px; color: Theme.ink-2; vertical-alignment: center; }
+            }
+        }
+    }
+}
