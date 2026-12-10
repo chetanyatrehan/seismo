@@ -36,7 +36,7 @@ Pure rules in `palette.rs`, tested without the UI:
 - Each command has a title and extra words people may type (for example "theme" for the dark look, "slow", "problem" for the Why page).
 - A query matches when its characters appear in order (so "wsl" finds "**W**hy is my PC **sl**ow"); spaces separate words that must all match. Of all the ways the letters can be found, the best one counts: letters at the start of a word, or next to each other, count more.
 - The best matches come first: the whole title starting with the query, then a word starting with it, then letters next to each other, then letters apart. Ties keep the groups' order, and apps by their CPU use.
-- With no query, the palette shows the pages, the main actions and the five busiest apps.
+- With no query, the palette shows the pages and the five busiest apps.
 - At most 50 results are listed.
 
 ## Consequences

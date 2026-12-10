@@ -8,6 +8,7 @@ Nothing has been released yet.
 
 ### Added
 
+- The command palette (M5): Ctrl+K from any page to go to a page, show or end an app, open a Rewind span or spike, switch the look, the graphs or the alerts, refresh the startup list, delete history or quit, with matching that finds letters in order.
 - "Why is my PC slow?" (M4): eight fixed rules over the last 10 minutes (CPU busy, an app holding the CPU, memory or commit nearly full, browsers with many processes, the CPU slowed down, a busy GPU, Windows' own background work, a fresh start), each with the apps involved, what was checked, and the spikes Rewind recorded.
 - Alerts (M4): off by default; an app using a lot of CPU, memory nearly full, a busy GPU, or a slowed CPU, with thresholds to choose, quiet for 30 minutes per cause, and a click opens the answer.
 - The Startup page (M3): each start of Windows from the event log (firmware, Windows, sign-in, each startup app) on a timeline, compared with the usual time of starts of the same kind, without admin rights. Starts are kept in `%LOCALAPPDATA%\Seismo\boots.txt`.
@@ -23,3 +24,7 @@ Nothing has been released yet.
 - Right-click menu: priority, open file location, copy name, PID, path or command line, and a details pane.
 - Filter by name, service or PID; keyboard control; resizable, sortable columns.
 - Light and dark themes, and a settings page saved in `%APPDATA%\Seismo\settings.ini`.
+
+### Removed
+
+- The empty Ports and Services pages, which were never built: Task Manager already starts and stops services.

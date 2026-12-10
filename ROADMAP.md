@@ -9,7 +9,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | M2 | Rewind: the history store with retention, the timeline, and automatic events | Done: [history store](docs/decisions/0002-history-store.md), recording from the notification area |
 | M3 | Startup timeline from the event log, and startup entry management | Done: [startup design](docs/decisions/0003-startup.md), no admin rights needed |
 | M4 | "Why is my PC slow?" rules and alerts | Done: [rules and alerts](docs/decisions/0004-why-slow-and-alerts.md), no admin rights needed |
-| M5 | Developer tools (listening ports, services) and the command palette | Planned |
+| M5 | The command palette (developer tools dropped) | Done: [command palette](docs/decisions/0005-command-palette.md) |
 | M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | Planned |
 
 ## Changes to the plan
@@ -17,6 +17,8 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 - **Disk and network were removed in M1.** They were built, then taken out: disk and network per app need ETW, which needs admin rights, and an admin mode made Seismo harder to use. Seismo shows CPU, memory and GPU, and never asks for admin rights. See [data sources](docs/data-sources.md#what-seismo-shows).
 
 - **Rewind records from the notification area.** History needs Seismo to be running, so M2 added the tray icon, "Start with Windows" and a single running copy, which were not in the first plan.
+
+- **No developer tools.** The Ports and Services pages planned for M5 were dropped: Task Manager already starts and stops services, and listening ports are a developer's question. M5 is the command palette only. See [decision 0005](docs/decisions/0005-command-palette.md).
 
 ## Not planned
 

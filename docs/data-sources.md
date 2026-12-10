@@ -37,7 +37,6 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | Exact disk and network bytes per process | ETW (Event Tracing for Windows): the kernel file, disk and network providers | **No: "Access is denied"** when starting a trace session | Not used. An ETW session for exact per-app disk and network numbers worked as admin in an M1 trial (network numbers matched), but disk and network were removed from Seismo (see "What Seismo shows"). Members of the "Performance Log Users" group can also start sessions (documented). |
 | Boot and sign-in durations, apps that slowed startup | Event log `Microsoft-Windows-Diagnostics-Performance/Operational`: event 100 (boot), events 101 to 110 (what slowed it) | **No: "unauthorized operation"** | Not used: Seismo stays without admin and reads the logs in the next table instead. |
 | Paths and command lines of SYSTEM and protected processes | `OpenProcess` | No | Name, CPU and memory still come from `NtQuerySystemInformation`. |
-| Starting and stopping most services | Service Control Manager | **Depends on the service.** The service's own security settings decide. | Seismo reads each service's permissions and shows Start or Stop only when they will work; otherwise it shows "Needs admin". Example: a normal user may start Windows Update (`wuauserv`) but not stop it, and may do neither for the Print Spooler. |
 | Startup entries for all users | `HKLM\...\Run`, the all-users Startup folder | Readable, **not writable** (checked: Users have no write right on `HKLM\...\Run`) | Entries for the current user (`HKCU`) can be changed without admin. All-users entries show "Needs admin". |
 
 ## Boot and sign-in without admin
@@ -54,12 +53,11 @@ Used since M3; see [decision 0003](decisions/0003-startup.md). The Shell-Core lo
 
 **Fast Startup:** with Fast Startup on (the default), "Shut down" is a partial hibernation, so the next start is a resume rather than a full boot. Kernel-Boot event 27 records the boot type: `0x0` is a cold boot and `0x1` is a Fast Startup boot. Seismo shows the type next to each boot, because the durations are not comparable.
 
-## Developer tools and startup entries
+## Services and startup entries
 
 | Data | Source | Without admin |
 | --- | --- | --- |
-| Listening ports and their owner process | `GetExtendedTcpTable(TCP_TABLE_OWNER_PID_LISTENER)`, `GetExtendedUdpTable(UDP_TABLE_OWNER_PID)`, IPv4 and IPv6 | **Yes** |
-| Services, their state and their process | `EnumServicesStatusExW` | **Yes** |
+| Services, their state and their process | `EnumServicesStatusExW` | **Yes** (used to name `svchost` rows; Seismo does not start or stop services) |
 | Which services run inside each `svchost.exe` | Same call: the PID of each running service | **Yes** |
 | Startup entries: Run keys | `HKCU` and `HKLM` `\Software\Microsoft\Windows\CurrentVersion\Run` | Yes, to read |
 | Enabled or disabled state | `...\Explorer\StartupApproved\Run`, the same values Task Manager uses | Yes for the current user |
@@ -88,5 +86,5 @@ Used since M3; see [decision 0003](decisions/0003-startup.md). The Shell-Core lo
 - After the first frame: app icons, at most 24 per update, so start-up is not held up.
 - Every second: one history sample with the totals and the busiest apps (about 330 bytes). The history is opened after the first frame.
 - While the window is hidden, Seismo samples and records but builds no rows and draws nothing.
-- On demand: command lines, file version info, ports, services, startup entries and event logs.
+- On demand: command lines, file version info, startup entries and event logs.
 - Process handles, app names and icons are cached per process and dropped when the process exits.
