@@ -60,7 +60,8 @@ component FindingCard inherits Panel {
     Rectangle {
         x: 0;
         width: 4px;
-        background: root.data.severity == 2 ? Theme.red : root.data.severity == 1 ? Theme.heat-high : Theme.rule-strong;
+        // In a contrast theme the heat colours are off, so a warning is drawn in ink.
+        background: root.data.severity == 2 ? Theme.red : root.data.severity == 1 ? (Theme.contrast ? Theme.ink : Theme.heat-high) : Theme.rule-strong;
     }
     VerticalLayout {
         padding-left: 18px;
@@ -281,6 +282,7 @@ export component AlertsPage inherits Rectangle {
                         toggled(v) => { root.cpu = v; root.changed(); }
                         Choice {
                             label: "CPU use of one app";
+                            enabled: root.alerts-on;
                             options: ["10%", "25%", "50%"];
                             option-width: 52px;
                             selected: root.cpu-percent;
@@ -288,6 +290,7 @@ export component AlertsPage inherits Rectangle {
                         }
                         Choice {
                             label: "For at least";
+                            enabled: root.alerts-on;
                             options: ["2 min", "5 min", "10 min"];
                             option-width: 60px;
                             selected: root.cpu-minutes;
@@ -303,6 +306,7 @@ export component AlertsPage inherits Rectangle {
                         toggled(v) => { root.memory = v; root.changed(); }
                         Choice {
                             label: "Memory in use";
+                            enabled: root.alerts-on;
                             options: ["85%", "90%", "95%"];
                             option-width: 52px;
                             selected: root.memory-percent;

@@ -9,9 +9,11 @@
 ;   OUTFILE   the setup file to write
 ;
 ; Seismo's own commands used here (see crates/seismo-app/src/commands.rs):
-;   --quit           closes a running Seismo the way "Quit Seismo" does
-;   --count-delays   exits with the number of startup apps Seismo delays
-;   --undo-delays    starts them with Windows again, without the delay
+;   --quit           closes a running Seismo the way "Quit Seismo" does and waits for its
+;                    process to end: exit 0 if none ran, 3 if one was closed, 1 if it still runs
+;   --count-delays   exits with the number of startup apps Seismo delays, 255 if unknown
+;   --undo-delays    starts them with Windows again, without the delay; exits with the
+;                    number that could not be changed back
 
 Unicode true
 ManifestDPIAware true
@@ -79,6 +81,8 @@ VIAddVersionKey "OriginalFilename" "Seismo-${VERSION}-x64-setup.exe"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\LICENSE.txt"
+; An update goes where Seismo is installed, so it never leaves an old copy behind.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDirectoryOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -86,8 +90,21 @@ VIAddVersionKey "OriginalFilename" "Seismo-${VERSION}-x64-setup.exe"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; Set when a running Seismo was closed for the update.
+Var WasRunning
+
+Function SkipDirectoryOnUpdate
+  ReadRegStr $R0 HKCU "${UNINST_KEY}" "InstallLocation"
+  ${If} $R0 != ""
+  ${AndIf} ${FileExists} "$R0\${APP_EXE}"
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Function CreateDesktopShortcut
   CreateShortcut "$DESKTOP\Seismo.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "Seismo task manager"
+  ; Remembered, so the uninstaller removes only a shortcut setup made.
+  WriteRegDWORD HKCU "${UNINST_KEY}" "DesktopShortcut" 1
 FunctionEnd
 
 Function .onInit
@@ -109,11 +126,22 @@ Function .onInit
 FunctionEnd
 
 ; Closes any running Seismo with --quit, so the history is written before the exe is
-; replaced. Asks to retry if it does not close within 10 seconds.
-!macro CloseSeismo EXE LABEL
+; replaced. Asks to retry if it does not close within 10 seconds. If the exe cannot be
+; started at all (for example blocked by antivirus), setup stops with a message, and the
+; uninstaller goes on: a copy that cannot start is not running.
+!macro CloseSeismo EXE LABEL ONFAIL
   ${LABEL}:
+  ClearErrors
+  StrCpy $0 ""
   ExecWait '"${EXE}" --quit' $0
-  ${If} $0 != 0
+  ${If} ${Errors}
+    !if ${ONFAIL} == abort
+      MessageBox MB_OK|MB_ICONSTOP "Setup could not start seismo.exe to close a running Seismo. If your antivirus blocked it, allow it and run setup again." /SD IDOK
+      Abort "Could not start seismo.exe."
+    !endif
+  ${ElseIf} $0 == 3
+    StrCpy $WasRunning 1
+  ${ElseIf} $0 != 0
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Seismo is still running. Quit it from its icon next to the clock (right-click, Quit Seismo), then click Retry." /SD IDCANCEL IDRETRY ${LABEL}
     Abort "Seismo is still running."
   ${EndIf}
@@ -126,7 +154,7 @@ Function CloseRunningSeismo
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "${STAGE}\${APP_EXE}"
-  !insertmacro CloseSeismo "$PLUGINSDIR\${APP_EXE}" retry_close_install
+  !insertmacro CloseSeismo "$PLUGINSDIR\${APP_EXE}" retry_close_install abort
 FunctionEnd
 
 Section "Install"
@@ -158,21 +186,36 @@ Section "Install"
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" "$0"
+
+  ; A silent update starts Seismo again if it was running, in the notification area.
+  ; (An interactive one offers "Open Seismo now" on the last page.)
+  ${If} ${Silent}
+  ${AndIf} $WasRunning == 1
+    Exec '"$INSTDIR\${APP_EXE}" --background'
+  ${EndIf}
 SectionEnd
 
 ; ---------- uninstall ----------
 Section "Uninstall"
   ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
-    !insertmacro CloseSeismo "$INSTDIR\${APP_EXE}" retry_close_uninstall
+    !insertmacro CloseSeismo "$INSTDIR\${APP_EXE}" retry_close_uninstall continue
 
     ; Startup apps Seismo delays keep working without it, but the user may want them back
-    ; the way they were.
+    ; the way they were. The delays belong to the user, not to this copy: a portable copy's
+    ; delays are listed too.
+    ClearErrors
+    StrCpy $0 0
     ExecWait '"$INSTDIR\${APP_EXE}" --count-delays' $0
-    ${If} $0 > 0
+    ${IfNot} ${Errors}
+    ${AndIf} $0 > 0
+    ${AndIf} $0 < 255
       MessageBox MB_YESNO|MB_ICONQUESTION "Seismo starts $0 of your startup apps a minute after you sign in.$\r$\n$\r$\nStart them with Windows again, the way they were before? If you choose No, they keep starting a minute late without Seismo (their tasks are in Task Scheduler, folder \Seismo)." /SD IDYES IDNO keep_delays
+        ClearErrors
+        StrCpy $1 ""
         ExecWait '"$INSTDIR\${APP_EXE}" --undo-delays' $1
-        ${If} $1 != 0
-          MessageBox MB_OK|MB_ICONEXCLAMATION "$1 of them could not be changed back. You can turn them on in Task Manager, Startup apps, and remove their tasks in Task Scheduler, folder \Seismo." /SD IDOK
+        ${If} ${Errors}
+        ${OrIf} $1 != 0
+          MessageBox MB_OK|MB_ICONEXCLAMATION "Some of them could not be changed back. You can turn them on in Task Manager, Startup apps, and remove their tasks in Task Scheduler, folder \Seismo." /SD IDOK
         ${EndIf}
       keep_delays:
     ${EndIf}
@@ -192,7 +235,11 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall Seismo.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Seismo.lnk"
-  Delete "$DESKTOP\Seismo.lnk"
+  ; Only a desktop shortcut setup made, not one the user made to another copy.
+  ReadRegDWORD $0 HKCU "${UNINST_KEY}" "DesktopShortcut"
+  ${If} $0 == 1
+    Delete "$DESKTOP\Seismo.lnk"
+  ${EndIf}
   DeleteRegKey HKCU "${APP_PATHS_KEY}"
   DeleteRegKey HKCU "${UNINST_KEY}"
 

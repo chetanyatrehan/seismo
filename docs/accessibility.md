@@ -31,7 +31,7 @@ A confirmation dialog puts the focus on Cancel, the safe choice, also when it op
 
 ## Screen readers
 
-Seismo's UI library, Slint, exposes the window through Windows UI Automation, which Narrator and NVDA read. Every button, switch, choice, filter box and list row has a name; list rows say the app, its process count, CPU, memory and GPU (for example "Firefox, 13 processes, CPU 8.0%, memory 2,020 MB, GPU 10.9%"). Each check on "Why is my PC slow?" is one line with its result ("CPU: 16% over the last 30 seconds, fine"). Decorative icons are hidden.
+Seismo's UI library, Slint, exposes the window through Windows UI Automation, which Narrator and NVDA read. Every button, switch, choice, filter box and list row has a name; list rows say the app, its process count, CPU, memory and GPU (for example "Example Browser, 12 processes, CPU 8.0%, memory 1,900 MB, GPU 10.9%"). Each check on "Why is my PC slow?" is one line with its result ("CPU: 16% over the last 30 seconds, fine"). Decorative icons are hidden.
 
 ## How this was checked
 

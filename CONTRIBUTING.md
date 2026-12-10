@@ -55,7 +55,7 @@ These environment variables help when testing and measuring:
 | `SEISMO_STARTUP_LOG` | Writes start-up milestones, in ms, to this file |
 | `SEISMO_CONTRAST` | `dark` or `light` imitates a Windows contrast theme (Aquatic or Desert colours), for screenshots without changing Windows' settings |
 
-Building needs the Windows 10/11 SDK's `rc.exe` (installed with the Visual Studio C++ build tools), which gives `seismo.exe` its icon, version information and manifest. Set `RC` to its path if the build cannot find it. Packaging also needs the `rust-docs` component (`rustup component add rust-docs`) for the standard library's notices.
+Building needs the Windows 10/11 SDK's `rc.exe` (installed with the Visual Studio C++ build tools), which gives `seismo.exe` its icon, version information and manifest. Set `RC` to its path if the build cannot find it.
 
 ## Releasing
 

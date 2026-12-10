@@ -32,8 +32,6 @@ jobs:
         run: |
           rustup toolchain install
           rustup show active-toolchain
-          # The standard library's copyright notices, for THIRD-PARTY-NOTICES.txt.
-          rustup component add rust-docs
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

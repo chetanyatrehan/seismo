@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MONITORINFO,
     MonitorFromPoint, MonitorFromWindow,
 };
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::System::Threading::{CreateMutexW, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, FindWindowExW, FindWindowW, GetWindowRect,
@@ -61,15 +61,30 @@ pub fn wake_running() -> bool {
     unsafe { PostMessageW(Some(hwnd), WM_SHOW_REQUEST, WPARAM(0), LPARAM(0)) }.is_ok()
 }
 
-/// Asks the running Seismo to quit, as "Quit Seismo" in its icon's menu does. Returns
-/// `false` if it could not be found (it may still be starting).
-pub fn ask_to_quit() -> bool {
+/// Asks the running Seismo to quit, as "Quit Seismo" in its icon's menu does. Returns its
+/// process ID, or `None` if its hidden window was not found (it may still be starting).
+pub fn ask_to_quit() -> Option<u32> {
     // SAFETY: looks up a top-level window by its class name, a static wide string.
-    let Ok(hwnd) = (unsafe { FindWindowW(WINDOW_CLASS, PCWSTR::null()) }) else {
-        return false;
-    };
+    let hwnd = unsafe { FindWindowW(WINDOW_CLASS, PCWSTR::null()) }.ok()?;
+    let mut pid = 0u32;
+    // SAFETY: `hwnd` came from FindWindowW; `pid` is a live local.
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     // SAFETY: posts a message to the window found above.
-    unsafe { PostMessageW(Some(hwnd), WM_QUIT_REQUEST, WPARAM(0), LPARAM(0)) }.is_ok()
+    unsafe { PostMessageW(Some(hwnd), WM_QUIT_REQUEST, WPARAM(0), LPARAM(0)) }.ok()?;
+    (pid != 0).then_some(pid)
+}
+
+/// Waits up to `timeout` for process `pid` to end. `true` once it has ended (or cannot be
+/// found any more), `false` if it is still running.
+pub fn wait_for_exit(pid: u32, timeout: std::time::Duration) -> bool {
+    let Ok(process) = crate::handle::ProcessHandle::open(pid, PROCESS_SYNCHRONIZE) else {
+        // Opening fails when no process has that ID any more.
+        return true;
+    };
+    let ms = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
+    // SAFETY: the handle has SYNCHRONIZE access and stays open until the wait returns.
+    let waited = unsafe { WaitForSingleObject(process.raw(), ms) };
+    waited == windows::Win32::Foundation::WAIT_OBJECT_0
 }
 
 /// Brings this process's top-level window titled `title` to the front, restoring it if it

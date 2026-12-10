@@ -150,7 +150,10 @@ export component Switch inherits Rectangle {
     width: 44px;
     height: 24px;
     border-radius: 12px;
-    background: root.on ? Theme.ink : Theme.rule-strong;
+    // In a contrast theme "off" is an outline, so on and off differ by more than the knob.
+    background: root.on ? Theme.ink : Theme.contrast ? transparent : Theme.rule-strong;
+    border-width: Theme.contrast && !root.on ? 1px : 0px;
+    border-color: Theme.ink;
     accessible-role: switch;
     accessible-label: root.label;
     accessible-checked: root.on;
@@ -162,7 +165,7 @@ export component Switch inherits Rectangle {
         width: 18px;
         height: 18px;
         border-radius: 9px;
-        background: Theme.sheet;
+        background: Theme.contrast && !root.on ? Theme.ink : Theme.sheet;
         animate x { duration: Theme.motion ? 120ms : 0ms; easing: ease-out; }
     }
     focus := FocusScope {
@@ -200,18 +203,23 @@ export component Choice inherits Rectangle {
     in property <length> option-width: 72px;
     // What is chosen, for screen readers, for example "Theme".
     in property <string> label;
+    // When false, neither the keyboard nor the mouse can change it.
+    in property <bool> enabled: true;
     callback chosen(int);
 
     forward-focus: focus;
     height: 30px;
     border-width: focus.has-focus ? 2px : 1px;
-    border-color: focus.has-focus ? Theme.ink : Theme.rule-strong;
+    // In a contrast theme the focus also changes colour, not only width.
+    border-color: focus.has-focus ? (Theme.contrast ? Theme.red : Theme.ink) : Theme.rule-strong;
     border-radius: 4px;
     clip: true;
     accessible-role: tab-list;
     accessible-label: root.label;
     focus := FocusScope {
+        enabled: root.enabled;
         key-pressed(event) => {
+            if (!root.enabled) { return reject; }
             if (event.text == Key.LeftArrow || event.text == Key.UpArrow) {
                 if (root.selected > 0) { root.chosen(root.selected - 1); }
                 return accept;
@@ -232,7 +240,8 @@ export component Choice inherits Rectangle {
             accessible-role: tab;
             accessible-label: option;
             accessible-item-selected: i == root.selected;
-            accessible-action-default => { root.chosen(i); }
+            accessible-enabled: root.enabled;
+            accessible-action-default => { if root.enabled { root.chosen(i); } }
             Text {
                 text: option;
                 color: i == root.selected ? Theme.paper : Theme.ink-2;
@@ -240,6 +249,7 @@ export component Choice inherits Rectangle {
                 vertical-alignment: center;
             }
             touch := TouchArea {
+                enabled: root.enabled;
                 clicked => {
                     focus.focus();
                     root.chosen(i);

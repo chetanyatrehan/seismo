@@ -379,9 +379,9 @@ mod tests {
 
     #[test]
     fn the_ruler_marks_round_local_times() {
-        // UTC+5:30, a zone half an hour off the hour.
-        let offset = |_: Millis| 5 * HOUR + 30 * MINUTE;
-        // From 10:07 UTC (15:37 local) for one hour.
+        // UTC+9:30, a zone half an hour off the hour.
+        let offset = |_: Millis| 9 * HOUR + 30 * MINUTE;
+        // From 10:07 UTC (19:37 local) for one hour.
         let from = 10 * HOUR + 7 * MINUTE;
         let marks = ruler(from, from + HOUR, &offset);
         let labels: Vec<&str> = marks
@@ -391,7 +391,7 @@ mod tests {
             .collect();
         assert_eq!(
             labels,
-            vec!["15:40", "15:50", "16:00", "16:10", "16:20", "16:30"]
+            vec!["19:40", "19:50", "20:00", "20:10", "20:20", "20:30"]
         );
         assert_eq!(marks.len(), 12);
         assert!(marks.iter().all(|m| (0.0..=1.0).contains(&m.x)));

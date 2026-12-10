@@ -18,7 +18,7 @@ Each release has two files, made from the same release build of `seismo.exe`:
 
 ## The installer
 
-The installer is built with [NSIS](https://nsis.sourceforge.io) 3.12 (`packaging/seismo.nsi`), the same tool and per-user approach as the author's earlier Windows app. Alternatives:
+The installer is built with [NSIS](https://nsis.sourceforge.io) 3.12 (`packaging/seismo.nsi`), a small, long-lived open source installer builder that handles per-user installs well. Alternatives:
 
 - **MSI (WiX).** The Windows standard for managed installs, but per-user MSIs are awkward, and the extra machinery buys nothing for a single exe.
 - **MSIX.** Clean installs and updates, but it needs a code-signing certificate to install at all, and it runs apps in a container that changes paths such as `%LOCALAPPDATA%`, which Seismo's history and settings rely on.
@@ -29,15 +29,19 @@ The installer is built with [NSIS](https://nsis.sourceforge.io) 3.12 (`packaging
 What the installer does, in order:
 
 1. Refuses to run twice at once, on 32-bit Windows, or on Windows older than 10.
-2. Closes a running Seismo with `seismo.exe --quit`, which works like "Quit Seismo" in the tray menu, so the history is written before the exe is replaced. If Seismo does not close within 10 seconds, it asks to retry.
-3. Copies the files, writes the uninstaller, the shortcut, App Paths and the Installed apps entry (with the version, size, publisher and links).
+2. Skips the folder page when Seismo is already installed: an update always goes into the installed folder, so no old copy is left behind still starting at sign-in.
+3. Closes a running Seismo (installed or portable) with the new `seismo.exe --quit`, which works like "Quit Seismo" in the tray menu, so the history is written, and waits for its process to end, so the exe can be replaced. Exit codes: 0 when none was running, 3 when one was closed, 1 when it is still running after 10 seconds, which makes setup ask to retry. If the exe cannot be started at all, setup stops with a message instead of guessing.
+4. Copies the files, writes the uninstaller, the shortcut, App Paths and the Installed apps entry (with the version, size, publisher and links). A desktop shortcut is made only if asked for on the last page, and remembered.
+5. A silent update (`/S`) starts Seismo again in the notification area if it was running; an interactive one offers "Open Seismo now".
 
 The uninstaller:
 
-1. Closes Seismo the same way.
-2. If Seismo delays startup apps (Startup page, "Delay 60 s"), asks whether to start them with Windows again (`seismo.exe --undo-delays`, the same undo as the Startup page). If not, they keep starting a minute late without Seismo.
+1. Closes Seismo the same way. If its exe cannot start, it is not running, and the uninstaller goes on.
+2. If Seismo delays startup apps (Startup page, "Delay 60 s"), asks whether to start them with Windows again (`seismo.exe --undo-delays`, the same undo as the Startup page). If not, they keep starting a minute late without Seismo. A silent uninstall undoes them, so nothing is left that the user may not know about.
 3. Removes "Start with Windows" only if it starts this copy, so a portable copy's entry is left alone.
-4. Removes the files, shortcuts and registry entries, then asks whether to delete the history and settings too. A silent uninstall (`/S`) keeps them.
+4. Removes the files, the Start menu shortcut, the desktop shortcut only if setup made it, and the registry entries, then asks whether to delete the history and settings too. A silent uninstall keeps them.
+
+Settings, history and delays belong to the Windows user, not to one copy: the installed copy and a portable copy share them. So the uninstaller's question about delays also covers delays a portable copy made, and closing Seismo closes whichever copy is running.
 
 How this was tested: a silent install into a test folder, an upgrade while that copy was running (it closed with exit code 0 and its history was written), and a silent uninstall, checking every file, registry value and shortcut after each step. The installer pages were checked at 125% display scale.
 

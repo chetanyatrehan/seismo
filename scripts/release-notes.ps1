@@ -23,7 +23,8 @@ $base = "https://github.com/$Repo"
 
 $text = [System.IO.File]::ReadAllText($Changelog) -replace "`r`n", "`n"
 # A section starts with "## 1.0.0" or "## [1.0.0]", maybe followed by a date.
-$pattern = '(?ms)^## \[?' + [regex]::Escape($Version) + '\]?(?:[^\n]*)\n(.*?)(?=^## |\z)'
+# Nothing may follow the version directly, so 1.0.1 never matches "## 1.0.10" or "## 1.0.1-rc.1".
+$pattern = '(?ms)^## \[?' + [regex]::Escape($Version) + '\]?(?![\w.-])(?:[^\n]*)\n(.*?)(?=^## |\z)'
 $match = [regex]::Match($text, $pattern)
 if ($match.Success -and $match.Groups[1].Value.Trim()) {
     $changes = $match.Groups[1].Value.Trim() -replace '(?m)^### ', '#### '

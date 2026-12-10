@@ -40,6 +40,8 @@ if ($got -ne $sha256) {
     throw "nsis-$version.zip has SHA-256 $got, expected $sha256. Not using it."
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+# A folder left by an earlier, interrupted extraction would make extracting fail.
+if (Test-Path -LiteralPath $home_) { Remove-Item -LiteralPath $home_ -Recurse -Force }
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $Dir)
 if (-not (Test-Path -LiteralPath $makensis)) { throw "makensis.exe not found in $home_" }
 $makensis

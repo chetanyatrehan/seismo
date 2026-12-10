@@ -15,6 +15,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $OutDir) { $OutDir = Join-Path $root 'dist' }
+# A relative folder is relative to the current folder, also in an interactive session.
+if (-not [System.IO.Path]::IsPathRooted($OutDir)) { $OutDir = Join-Path (Get-Location).Path $OutDir }
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 
 # The version is the workspace version in Cargo.toml.
@@ -84,12 +86,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
     foreach ($file in 'seismo.exe', 'README.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') {
-        $path = Join-Path $stage $file
-        # The entry takes the file's local date, and zip dates have no time zone: give the
-        # file the commit time in UTC as its local time, so every PC writes the same date.
-        (Get-Item -LiteralPath $path).LastWriteTime = [DateTime]::SpecifyKind($stamp.UtcDateTime, [DateTimeKind]::Local)
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $archive, $path, "$name/$file", [System.IO.Compression.CompressionLevel]::Optimal)
+        # The entry's date is set before its data is written: zip dates have no time zone,
+        # so the commit time in UTC gives every PC the same zip.
+        $entry = $archive.CreateEntry("$name/$file", [System.IO.Compression.CompressionLevel]::Optimal)
+        $entry.LastWriteTime = New-Object DateTimeOffset ($stamp.UtcDateTime.Ticks, [TimeSpan]::Zero)
+        $out = $entry.Open()
+        $in = [System.IO.File]::OpenRead((Join-Path $stage $file))
+        try { $in.CopyTo($out) } finally { $in.Dispose(); $out.Dispose() }
     }
 } finally {
     $archive.Dispose()

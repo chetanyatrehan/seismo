@@ -160,7 +160,7 @@ if ($missing.Count -gt 0) {
 # The Rust standard library, from the toolchain that built Seismo.
 $doc = Join-Path $sysroot 'share\doc\rust'
 $copyright = Join-Path $doc 'COPYRIGHT-library.html'
-if (-not (Test-Path -LiteralPath $copyright)) { throw "Not found: $copyright (the rust-docs component)" }
+if (-not (Test-Path -LiteralPath $copyright)) { throw "Not found: $copyright (it comes with the Rust toolchain)" }
 $html = [System.IO.File]::ReadAllText($copyright)
 # The page repeats the same few license texts for every dependency of the standard
 # library; keep each text once, like the crates above.

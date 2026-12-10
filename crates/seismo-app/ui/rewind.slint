@@ -309,7 +309,9 @@ component EventRowView inherits Rectangle {
     in property <EventRow> data;
     callback clicked;
     height: 34px;
-    background: root.data.selected ? Theme.red.with-alpha(Theme.dark ? 0.14 : 0.08) : touch.has-hover ? Theme.hover : transparent;
+    background: root.data.selected ? Theme.red.with-alpha(Theme.contrast ? 0 : Theme.dark ? 0.14 : 0.08) : touch.has-hover ? Theme.hover : transparent;
+    border-width: Theme.contrast && root.data.selected ? 2px : 0px;
+    border-color: Theme.red;
     accessible-role: list-item;
     accessible-label: root.data.when + ", " + root.data.title + ", " + root.data.detail + ", " + root.data.duration;
     accessible-action-default => { root.clicked(); }
