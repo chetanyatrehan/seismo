@@ -37,6 +37,7 @@ export enum Column { name, cpu, memory, gpu }
 
 // Column widths, shared by the header and the rows; the user can drag them wider or
 // narrower. Row heights must match `src/view.rs`.
+// Column widths; Rust restores and saves them (settings.rs has the same limits).
 export global Cols {
     in-out property <length> cpu: 84px;
     in-out property <length> memory: 100px;

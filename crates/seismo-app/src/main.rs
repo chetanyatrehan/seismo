@@ -68,7 +68,7 @@ mod ui {
     )]
     slint::include_modules!();
 }
-use ui::{Column, Field, MainWindow, Page, PaletteItem, Row, StripData, Theme};
+use ui::{Cols, Column, Field, MainWindow, Page, PaletteItem, Row, StripData, Theme};
 
 /// The name of the mutex that keeps Seismo to one copy per sign-in session.
 const INSTANCE_NAME: &str = "Seismo.SingleInstance";
@@ -464,6 +464,21 @@ impl State {
     }
 
     /// One second: sample, label, record, and update what is on screen.
+    /// Saves the column widths once a drag has changed them.
+    fn remember_columns(&mut self, ui: &MainWindow) {
+        let cols = ui.global::<Cols>();
+        let widths = (
+            cols.get_cpu().round() as u32,
+            cols.get_memory().round() as u32,
+            cols.get_gpu().round() as u32,
+        );
+        let s = &mut self.settings;
+        if widths != (s.cpu_width, s.memory_width, s.gpu_width) {
+            (s.cpu_width, s.memory_width, s.gpu_width) = widths;
+            s.save();
+        }
+    }
+
     /// Follows changes to Windows' high contrast, animation and app theme settings.
     fn follow_windows(&mut self, ui: &MainWindow) {
         let look = windows_accessibility();
@@ -485,6 +500,7 @@ impl State {
         self.record();
         self.diagnose(ui);
         self.follow_windows(ui);
+        self.remember_columns(ui);
         // If the icon could not be added (the taskbar was not ready at sign-in), try again.
         self.update_tray();
         self.update_ui(ui);
@@ -1397,6 +1413,10 @@ fn main() -> Result<(), slint::PlatformError> {
         _ => saved.theme,
     };
     apply_theme(&ui, theme);
+    let cols = ui.global::<Cols>();
+    cols.set_cpu(saved.cpu_width as f32);
+    cols.set_memory(saved.memory_width as f32);
+    cols.set_gpu(saved.gpu_width as f32);
     // SEISMO_PAGE opens another page first, for screenshots and measurements.
     match std::env::var("SEISMO_PAGE").as_deref() {
         Ok("rewind") => ui.set_page(Page::Rewind),

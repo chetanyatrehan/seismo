@@ -45,7 +45,16 @@ pub struct Settings {
     pub alert_memory_percent: u32,
     pub alert_gpu: bool,
     pub alert_slowed: bool,
+    /// The live view's CPU, memory and GPU column widths, in logical pixels, as the user
+    /// last dragged them; between [`COLUMN_MIN`] and [`COLUMN_MAX`].
+    pub cpu_width: u32,
+    pub memory_width: u32,
+    pub gpu_width: u32,
 }
+
+/// The narrowest and widest a column can be dragged (the same as in table.slint).
+pub const COLUMN_MIN: u32 = 56;
+pub const COLUMN_MAX: u32 = 260;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -64,6 +73,9 @@ impl Default for Settings {
             alert_memory_percent: 90,
             alert_gpu: true,
             alert_slowed: true,
+            cpu_width: 84,
+            memory_width: 100,
+            gpu_width: 72,
         }
     }
 }
@@ -98,6 +110,9 @@ impl Settings {
                     s.alert_memory_percent =
                         choice(v, &ALERT_MEMORY_PERCENTS, s.alert_memory_percent);
                 }
+                ("cpu_width", v) => s.cpu_width = width_or(v, s.cpu_width),
+                ("memory_width", v) => s.memory_width = width_or(v, s.memory_width),
+                ("gpu_width", v) => s.gpu_width = width_or(v, s.gpu_width),
                 ("retention_hours", v) => {
                     if let Some(h) = v.parse().ok().filter(|h| RETENTION_CHOICES.contains(h)) {
                         s.retention_hours = h;
@@ -131,6 +146,9 @@ impl Settings {
             format!("alert_memory_percent = {}", self.alert_memory_percent),
             format!("alert_gpu = {}", self.alert_gpu),
             format!("alert_slowed = {}", self.alert_slowed),
+            format!("cpu_width = {}", self.cpu_width),
+            format!("memory_width = {}", self.memory_width),
+            format!("gpu_width = {}", self.gpu_width),
             String::new(),
         ]
         .join("\n")
@@ -168,6 +186,13 @@ fn choice(value: &str, choices: &[u32], default: u32) -> u32 {
         .unwrap_or(default)
 }
 
+/// A column width, held between the narrowest and widest a column can be.
+fn width_or(value: &str, default: u32) -> u32 {
+    value
+        .parse::<u32>()
+        .map_or(default, |w| w.clamp(COLUMN_MIN, COLUMN_MAX))
+}
+
 fn bool_or(value: &str, default: bool) -> bool {
     match value {
         "true" => true,
@@ -197,12 +222,27 @@ mod tests {
             alert_memory_percent: 95,
             alert_gpu: false,
             alert_slowed: false,
+            cpu_width: 120,
+            memory_width: 56,
+            gpu_width: 260,
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
         assert_eq!(
             Settings::parse(&Settings::default().to_text()),
             Settings::default()
         );
+    }
+
+    #[test]
+    fn column_widths_stay_in_range() {
+        let s = Settings::parse(
+            "cpu_width = 10
+memory_width = 9999
+gpu_width = wide",
+        );
+        assert_eq!(s.cpu_width, COLUMN_MIN);
+        assert_eq!(s.memory_width, COLUMN_MAX);
+        assert_eq!(s.gpu_width, Settings::default().gpu_width);
     }
 
     #[test]
