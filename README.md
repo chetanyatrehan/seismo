@@ -21,19 +21,19 @@ An open-source task manager for Windows that opens instantly, uses very little m
 
 ## Performance budget
 
-Measured at the end of M2 with `scripts/bench.ps1` on a release build, with history recording on: the median of 10 starts, then a minute idle.
+Measured at the end of M4 with `scripts/bench.ps1` on a release build, with history recording and the "Why is my PC slow?" rules running: the median of 10 starts, then a minute idle.
 
-| Metric | Target | M2 result |
+| Metric | Target | M4 result |
 | --- | --- | --- |
-| First frame drawn | under 200 ms | **140 ms** |
-| Memory with history recording | under 30 MB | **15 MB** private working set with the window open; **8 MB** in the notification area |
-| CPU while idle, sampling every second | under 0.5% | **0.09%** of all CPUs with the window open (live view or Rewind); **0.05%** in the notification area |
+| First frame drawn | under 200 ms | **138 ms** |
+| Memory with history recording | under 30 MB | **15 MB** private working set with the window open; **8.5 MB** in the notification area |
+| CPU while idle, sampling every second | under 0.5% | **0.12%** of all CPUs with the window open; **0.04%** in the notification area |
 | History on disk | small and capped | About 1.2 MB per hour of one-second detail, kept for 2 hours, and about 0.5 MB per day of minute summaries; never more than 64 MB |
-| Exe size | | 11.6 MB, one file |
+| Exe size | | 12.2 MB, one file |
 
 "First frame drawn" is when Seismo's window has its first full frame with real data. The window is fully on screen at about 300 ms, because Windows 11 plays a 100 to 150 ms opening animation for every app; an empty window measured the same way takes about 220 ms.
 
-Measured on a mid-range Windows 11 laptop with a normal set of apps running. The Startup page reads its data on a background thread only when it is opened, so it adds nothing to start-up time or idle use.
+Measured on a mid-range Windows 11 laptop with a normal set of apps running. The Startup page reads its data on a background thread only when it is opened, so it adds nothing to start-up time or idle use. The rules behind "Why is my PC slow?" run every second and take well under a millisecond.
 
 ## Privacy
 
