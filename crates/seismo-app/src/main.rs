@@ -1212,6 +1212,14 @@ fn repair_autostart() {
 
 /// Writes start-up milestones, in ms since the process was created, to the file named by
 /// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
+/// Seismo's icon as a Slint image, for the window's title bar and the taskbar.
+fn app_icon_image(size: u32) -> slint::Image {
+    let pixels = app_icon::draw(size);
+    let buffer =
+        slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&pixels, size, size);
+    slint::Image::from_rgba8(buffer)
+}
+
 fn startup_mark(label: &str) {
     use std::io::Write as _;
     let Some(path) = std::env::var_os("SEISMO_STARTUP_LOG") else {
@@ -1246,7 +1254,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let ui = MainWindow::new()?;
     startup_mark("window created");
-    ui.set_app_icon(app_icon::image(64));
+    ui.set_app_icon(app_icon_image(64));
     // Saved settings. SEISMO_THEME=light or dark overrides the saved theme for this run.
     let saved = Settings::load();
     ui.set_show_graphs(saved.show_graphs);

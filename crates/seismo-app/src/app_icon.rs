@@ -1,5 +1,8 @@
 //! Seismo's icon, drawn in code so it is sharp at every size Windows asks for: a graphite
 //! square with rounded corners, a paper-coloured seismic trace, and a red pen dot.
+//!
+//! This file uses nothing outside the standard library: `build.rs` includes it to write the
+//! icon that goes into seismo.exe and the installer, so every copy of the icon is the same.
 
 /// Graphite, paper and red ink from the theme.
 const GRAPHITE: [f32; 3] = [0x24 as f32, 0x23 as f32, 0x1f as f32];
@@ -63,14 +66,6 @@ pub fn draw(size: u32) -> Vec<u8> {
         }
     }
     out
-}
-
-/// The icon as a Slint image, for the window's title bar and the taskbar.
-pub fn image(size: u32) -> slint::Image {
-    let pixels = draw(size);
-    let buffer =
-        slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&pixels, size, size);
-    slint::Image::from_rgba8(buffer)
 }
 
 fn in_rounded_square(x: f32, y: f32) -> bool {
