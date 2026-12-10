@@ -24,7 +24,13 @@ Each rule gives a **finding** when it applies: how serious it is, a one-sentence
 | CPU slowed down | The CPU ran at under 70% of its normal speed for the last 30 seconds while busy (40% or more) | On battery or battery saver: Windows saves power. Plugged in: heat or the power plan may be holding it back |
 | GPU busy | The GPU averaged 90% or more over the last minute | The app using it (usually a game, which is expected) |
 | Windows is busy with itself | A known Windows background task averaged 10% or more CPU over the last minute | Windows Update installing, Microsoft Defender scanning, Windows Search indexing, or compatibility checks, and that it finishes on its own |
-| Windows just started | Windows started less than 3 minutes ago | Startup apps are still loading; see the Startup page |
+| Windows just restarted | Windows restarted less than 3 minutes ago | Startup apps are still loading; see the Startup page |
+
+**One cause, one finding.** An app that the "CPU busy" finding already names gets no second card for holding the CPU; a commit limit near full is told on the memory card; and a browser is only "worth knowing" when the memory card already names what holds memory. So the answer counts causes, not rules.
+
+**Restarts and Fast Startup.** With Fast Startup on (the Windows default), "Shut down" does not restart Windows, so "Windows just restarted" and the uptime check count from the last real restart, and are labelled that way.
+
+**Power source unknown.** If Windows cannot say whether the PC runs on battery, the slowed-CPU finding names saving power and heat as possible causes instead of guessing. Energy saver (Windows 11) can be on while plugged in; that case has its own wording.
 
 Windows background tasks are recognised by their exe names (for example `TiWorker.exe` for the Windows Modules Installer, `MsMpEng.exe` for Defender, `SearchIndexer.exe` for Search). Browsers too (`chrome.exe`, `msedge.exe`, `firefox.exe`, `brave.exe`, `opera.exe`, `vivaldi.exe`).
 
@@ -50,9 +56,11 @@ Off by default, as the brief asks. When turned on, Seismo shows a Windows notifi
 | GPU busy | 90% for 5 minutes | on or off |
 | CPU slowed down | on | on or off |
 
-- Each alert is shown at most once every 30 minutes for the same app or cause, so it stays quiet.
+- Each alert is shown at most once every 30 minutes for the same app or cause (the GPU counts as one cause, whichever app uses it), so it stays quiet.
+- An alert only counts as shown when the notification icon is there to show it; otherwise it is not used up.
+- The rules' samples use a clock that never goes back, so changing or correcting the time does not restart the window or the quiet periods.
 - Notifications respect Windows' Do not disturb (quiet time).
-- Clicking a notification opens the "Why is my PC slow?" page.
+- Clicking an alert opens the "Why is my PC slow?" page (clicking Seismo's other notification only opens the window).
 - Alerts need Seismo running; with alerts on, its icon stays in the notification area so it can show them.
 - The Alerts page lists the alerts shown since Seismo started.
 

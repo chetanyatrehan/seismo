@@ -195,26 +195,31 @@ export component WhyPage inherits Rectangle {
     }
 }
 
-// A labelled row of the Alerts page: a switch, an explanation, and optional choices.
-component AlertRow inherits HorizontalLayout {
+// A labelled row of the Alerts page: a switch, an explanation, and optional choices. When
+// alerts are off the row is dimmed and does not take clicks.
+component AlertRow inherits Rectangle {
     in property <string> title;
     in property <string> text;
     in property <bool> on;
     in property <bool> enabled: true;
     callback toggled(bool);
-    spacing: 16px;
     opacity: root.enabled ? 1 : 0.5;
-    VerticalLayout {
-        horizontal-stretch: 1;
-        Text { text: root.title; color: Theme.ink; font-weight: 600; }
-        Text { text: root.text; color: Theme.ink-2; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { text: root.title; color: Theme.ink; font-weight: 600; }
+            Text { text: root.text; color: Theme.ink-2; wrap: word-wrap; }
+        }
+        @children
+        Switch {
+            on: root.on;
+            label: root.title;
+            toggled(v) => { if (root.enabled) { root.toggled(v); } }
+        }
     }
-    @children
-    Switch {
-        on: root.on;
-        label: root.title;
-        toggled(v) => { root.toggled(v); }
-    }
+    // Takes the clicks while alerts are off.
+    if !root.enabled: TouchArea {}
 }
 
 // The Alerts page.

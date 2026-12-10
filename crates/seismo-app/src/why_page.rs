@@ -5,16 +5,17 @@ use std::rc::Rc;
 
 use seismo_core::group::AppGroup;
 use seismo_diagnose::{
-    AlertSettings, Alerter, AppUse, BROWSERS, Report, Sample, Severity, Window, WindowsTask,
+    AlertSettings, Alerter, AppUse, BROWSERS, Report, Rule, Sample, Severity, Window, WindowsTask,
 };
 use seismo_history::Event;
 use seismo_history::busiest;
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use crate::ui::{AlertLogData, CheckData, EarlierData, FindingAppData, FindingData, MainWindow};
 
 /// What the rules need from the live view's latest sample.
 pub struct Inputs<'a> {
+    /// Milliseconds on a clock that never goes back.
     pub time: i64,
     pub groups: &'a [AppGroup],
     pub cpu: f32,
@@ -56,6 +57,7 @@ pub fn sample(i: &Inputs<'_>) -> Sample {
         commit_limit: i.commit_limit,
         gpu: i.gpu,
         cpu_speed: i.cpu_speed.map(|s| s as f32),
+        power_known: i.power.is_some(),
         on_battery: i.power.is_some_and(|p| p.on_battery),
         battery_saver: i.power.is_some_and(|p| p.battery_saver),
         uptime: i64::try_from(i.uptime).unwrap_or(i64::MAX),
@@ -89,14 +91,19 @@ pub struct WhyPage {
     window: Window,
     alerter: Alerter,
     log: Vec<Logged>,
-    /// What the page shows now, so it is only refilled when something changed.
-    shown: Option<(Report, Vec<(i64, String)>)>,
+    /// The shape of what the findings list shows: each finding's rule, severity and apps.
+    /// While it stays the same, rows are updated in place, so their buttons are not
+    /// rebuilt under the mouse every second.
+    shape: Option<Vec<(Rule, Severity, Vec<String>)>>,
+    /// The apps model of each finding row, to update in place.
+    app_models: Vec<Rc<VecModel<FindingAppData>>>,
+    /// The events listed under "Earlier", for their buttons.
+    listed: Vec<Event>,
+    listed_key: Option<Vec<(i64, i64)>>,
     findings: Rc<VecModel<FindingData>>,
     checks: Rc<VecModel<CheckData>>,
     earlier: Rc<VecModel<EarlierData>>,
     alert_log: Rc<VecModel<AlertLogData>>,
-    /// The events listed under "Earlier", for their buttons.
-    listed: Vec<Event>,
 }
 
 /// At most this many alerts stay in the list.
@@ -108,12 +115,14 @@ impl WhyPage {
             window: Window::default(),
             alerter: Alerter::default(),
             log: Vec::new(),
-            shown: None,
+            shape: None,
+            app_models: Vec::new(),
+            listed: Vec::new(),
+            listed_key: None,
             findings: Rc::new(VecModel::default()),
             checks: Rc::new(VecModel::default()),
             earlier: Rc::new(VecModel::default()),
             alert_log: Rc::new(VecModel::default()),
-            listed: Vec::new(),
         }
     }
 
@@ -124,14 +133,24 @@ impl WhyPage {
         ui.set_alert_log(ModelRc::from(self.alert_log.clone()));
     }
 
-    /// Adds the latest sample and returns the alerts to show now.
-    pub fn push(&mut self, s: Sample, settings: &AlertSettings) -> Vec<seismo_diagnose::Alert> {
-        let time = s.time;
+    /// Adds the latest sample and returns the alerts to show now. Alerts are only worked
+    /// out when `can_show` (the notification icon is there); otherwise they would count as
+    /// shown and stay quiet for 30 minutes without ever being seen.
+    pub fn push(
+        &mut self,
+        s: Sample,
+        settings: &AlertSettings,
+        can_show: bool,
+    ) -> Vec<seismo_diagnose::Alert> {
         self.window.push(s);
+        if !can_show {
+            return Vec::new();
+        }
         let alerts = self.alerter.check(&self.window, settings);
+        let shown_at = seismo_history::time::now();
         for a in &alerts {
             self.log.push(Logged {
-                time,
+                time: shown_at,
                 title: a.title.clone(),
                 text: a.text.clone(),
             });
@@ -146,7 +165,7 @@ impl WhyPage {
         self.listed.get(i)
     }
 
-    /// Fills the page, if anything changed since it was last filled.
+    /// Fills the page. Rows whose shape did not change are updated in place.
     pub fn render(
         &mut self,
         ui: &MainWindow,
@@ -156,27 +175,20 @@ impl WhyPage {
     ) {
         let report = seismo_diagnose::report(&self.window);
         let now = seismo_history::time::now();
-        let day_ago = now - seismo_history::time::DAY;
-        let mut events: Vec<Event> = events.into_iter().filter(|e| e.end >= day_ago).collect();
-        events.reverse();
-        let key: Vec<(i64, String)> = events
-            .iter()
-            .map(|e| (e.start, e.app_title.clone()))
-            .collect();
         let now_local = now + crate::rewind_page::local_offset(now);
-        let changed = self
-            .shown
-            .as_ref()
-            .is_none_or(|(r, k)| *r != report || *k != key);
         ui.set_why_checked_at(
             crate::rewind::when(now_local, now_local, true)
                 .trim_start_matches("Today ")
                 .to_string()
                 .into(),
         );
-        if !changed {
-            return;
-        }
+        self.render_verdict(ui, &report);
+        self.render_findings(&report, icons, paths);
+        self.render_checks(&report);
+        self.render_earlier(events, now, now_local);
+    }
+
+    fn render_verdict(&self, ui: &MainWindow, report: &Report) {
         let problems = report
             .findings
             .iter()
@@ -197,49 +209,123 @@ impl WhyPage {
         };
         ui.set_why_verdict(verdict.into());
         ui.set_why_calm(problems == 0);
-        self.findings.set_vec(
-            report
-                .findings
+    }
+
+    fn render_findings(
+        &mut self,
+        report: &Report,
+        icons: &mut dyn FnMut(&str) -> Option<slint::Image>,
+        paths: &dyn Fn(&str) -> Option<String>,
+    ) {
+        let shape: Vec<(Rule, Severity, Vec<String>)> = report
+            .findings
+            .iter()
+            .map(|f| {
+                (
+                    f.rule,
+                    f.severity,
+                    f.apps.iter().map(|a| a.id.clone()).collect(),
+                )
+            })
+            .collect();
+        let rebuild = self.shape.as_ref() != Some(&shape);
+        let mut app_rows = |f: &seismo_diagnose::Finding| -> Vec<FindingAppData> {
+            f.apps
                 .iter()
-                .map(|f| {
-                    let apps: Vec<FindingAppData> = f
-                        .apps
-                        .iter()
-                        .map(|a| {
-                            let icon = paths(&a.id).as_deref().and_then(&mut *icons);
-                            FindingAppData {
-                                id: a.id.clone().into(),
-                                title: a.title.clone().into(),
-                                value: a.value.clone().into(),
-                                has_icon: icon.is_some(),
-                                icon: icon.unwrap_or_default(),
-                            }
-                        })
-                        .collect();
-                    FindingData {
-                        severity: match f.severity {
-                            Severity::Info => 0,
-                            Severity::Warning => 1,
-                            Severity::Problem => 2,
-                        },
-                        title: f.title.clone().into(),
-                        detail: f.detail.clone().into(),
-                        apps: ModelRc::from(Rc::new(VecModel::from(apps))),
+                .map(|a| {
+                    let icon = paths(&a.id).as_deref().and_then(&mut *icons);
+                    FindingAppData {
+                        id: a.id.clone().into(),
+                        title: a.title.clone().into(),
+                        value: a.value.clone().into(),
+                        has_icon: icon.is_some(),
+                        icon: icon.unwrap_or_default(),
                     }
                 })
-                .collect::<Vec<_>>(),
-        );
-        self.checks.set_vec(
-            report
-                .checks
+                .collect()
+        };
+        let severity = |s: Severity| match s {
+            Severity::Info => 0,
+            Severity::Warning => 1,
+            Severity::Problem => 2,
+        };
+        if rebuild {
+            self.app_models = report
+                .findings
                 .iter()
-                .map(|c| CheckData {
-                    label: c.label.into(),
-                    value: c.value.clone().into(),
-                    ok: c.ok,
-                })
-                .collect::<Vec<_>>(),
-        );
+                .map(|f| Rc::new(VecModel::from(app_rows(f))))
+                .collect();
+            self.findings.set_vec(
+                report
+                    .findings
+                    .iter()
+                    .zip(&self.app_models)
+                    .map(|(f, apps)| FindingData {
+                        severity: severity(f.severity),
+                        title: f.title.clone().into(),
+                        detail: f.detail.clone().into(),
+                        apps: ModelRc::from(apps.clone()),
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            self.shape = Some(shape);
+            return;
+        }
+        // Same findings, same apps: only the numbers and words change.
+        for (i, f) in report.findings.iter().enumerate() {
+            let Some(apps) = self.app_models.get(i) else {
+                continue;
+            };
+            for (j, row) in app_rows(f).into_iter().enumerate() {
+                if apps.row_data(j).as_ref() != Some(&row) {
+                    apps.set_row_data(j, row);
+                }
+            }
+            let data = FindingData {
+                severity: severity(f.severity),
+                title: f.title.clone().into(),
+                detail: f.detail.clone().into(),
+                apps: ModelRc::from(apps.clone()),
+            };
+            let old = self.findings.row_data(i);
+            if old
+                .as_ref()
+                .is_none_or(|o| o.title != data.title || o.detail != data.detail)
+            {
+                self.findings.set_row_data(i, data);
+            }
+        }
+    }
+
+    fn render_checks(&self, report: &Report) {
+        let rows: Vec<CheckData> = report
+            .checks
+            .iter()
+            .map(|c| CheckData {
+                label: c.label.into(),
+                value: c.value.clone().into(),
+                ok: c.ok,
+            })
+            .collect();
+        if rows.len() != self.checks.row_count() {
+            self.checks.set_vec(rows);
+            return;
+        }
+        for (i, row) in rows.into_iter().enumerate() {
+            if self.checks.row_data(i).as_ref() != Some(&row) {
+                self.checks.set_row_data(i, row);
+            }
+        }
+    }
+
+    fn render_earlier(&mut self, events: Vec<Event>, now: i64, now_local: i64) {
+        let day_ago = now - seismo_history::time::DAY;
+        let mut events: Vec<Event> = events.into_iter().filter(|e| e.end >= day_ago).collect();
+        events.reverse();
+        let key: Vec<(i64, i64)> = events.iter().map(|e| (e.start, e.end)).collect();
+        if self.listed_key.as_ref() == Some(&key) {
+            return;
+        }
         self.earlier.set_vec(
             events
                 .iter()
@@ -261,7 +347,7 @@ impl WhyPage {
                 .collect::<Vec<_>>(),
         );
         self.listed = events;
-        self.shown = Some((report, key));
+        self.listed_key = Some(key);
     }
 
     /// Fills the Alerts page's list.
@@ -287,10 +373,11 @@ impl WhyPage {
         ui.set_alert_count(self.log.len() as i32);
     }
 
-    /// Forgets what is shown, so the next render fills the page again (after the theme or
-    /// icons changed, or the page was opened).
+    /// Forgets what is shown, so the next render fills the page again (when the page is
+    /// opened, so icons read meanwhile appear).
     pub fn invalidate(&mut self) {
-        self.shown = None;
+        self.shape = None;
+        self.listed_key = None;
     }
 }
 

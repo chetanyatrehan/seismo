@@ -34,6 +34,8 @@ pub struct AppUse {
 /// The whole PC at one moment.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sample {
+    /// When it was taken, in milliseconds on a clock that never goes back (not the wall
+    /// clock, which can be changed or corrected).
     pub time: Millis,
     /// CPU use of all logical CPUs, 0 to 100.
     pub cpu: f32,
@@ -48,9 +50,14 @@ pub struct Sample {
     /// The CPU's speed as a share of its normal (base) speed: over 100 with turbo. `None`
     /// when the counter cannot be read.
     pub cpu_speed: Option<f32>,
+    /// Whether Windows said where the power comes from.
+    pub power_known: bool,
     pub on_battery: bool,
+    /// Battery saver (Windows 10) or energy saver (Windows 11), which can be on while
+    /// plugged in too.
     pub battery_saver: bool,
-    /// How long Windows has been running.
+    /// How long since Windows last restarted. With Fast Startup, "Shut down" does not
+    /// restart Windows, so this keeps counting across it.
     pub uptime: Millis,
     /// The busiest apps, and the apps the rules watch by name.
     pub apps: Vec<AppUse>,

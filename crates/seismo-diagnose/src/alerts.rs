@@ -118,7 +118,8 @@ impl Alerter {
                 apps.sort_by(|a, b| b.gpu.total_cmp(&a.gpu));
                 let who = apps.first().filter(|a| a.gpu >= 1.0);
                 out.push(Alert {
-                    key: format!("gpu:{}", who.map_or("", |a| a.id.as_str())),
+                    // One key for the GPU: the busiest app may change, the cause does not.
+                    key: "gpu".into(),
                     title: format!("The GPU has been at {gpu:.0}% for 5 minutes"),
                     text: match who {
                         Some(a) => format!("{} uses the most of it.", a.title),
@@ -139,10 +140,20 @@ impl Alerter {
                     out.push(Alert {
                         key: "slowed".into(),
                         title: format!("The CPU is running at {speed:.0}% of its normal speed"),
-                        text: if latest.on_battery {
-                            "Windows is saving battery. Plug in the charger for full speed.".into()
-                        } else {
-                            "The PC may be too hot, or the power mode may limit it.".into()
+                        text: match (latest.power_known, latest.on_battery, latest.battery_saver) {
+                            (true, true, _) => {
+                                "Windows is saving battery. Plug in the charger for full speed."
+                                    .into()
+                            }
+                            (true, false, true) => {
+                                "Energy saver is on. Turn it off in Settings for full speed.".into()
+                            }
+                            (true, false, false) => {
+                                "The PC may be too hot, or the power mode may limit it.".into()
+                            }
+                            (false, ..) => {
+                                "Windows may be saving power, or the PC may be too hot.".into()
+                            }
                         },
                     });
                 }
@@ -180,6 +191,7 @@ mod tests {
             commit_limit: 32 * GB,
             gpu: 0.0,
             cpu_speed: Some(100.0),
+            power_known: true,
             uptime: 3_600_000,
             apps: vec![AppUse {
                 id: "app:hog".into(),

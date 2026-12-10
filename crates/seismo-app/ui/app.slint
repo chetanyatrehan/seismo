@@ -32,6 +32,7 @@ component FilterBox inherits Rectangle {
     callback edited(string);
     public function focus-input() { input.focus(); }
     public function clear() { input.text = ""; root.edited(""); }
+    public function reset() { input.text = ""; }
 
     width: 280px;
     height: 30px;
@@ -239,8 +240,9 @@ export component MainWindow inherits Window {
     // A right-click menu command for a row, for example ("app:chrome.exe", "end").
     callback menu(string, string);
 
-    public function clear-filter() {
-        filter.clear();
+    // Empties the filter box without its "edited" callback (Rust has cleared the filter).
+    public function reset-filter() {
+        filter.reset();
     }
 
     public function ensure-row-visible(top: length, bottom: length) {

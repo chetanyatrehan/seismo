@@ -109,6 +109,10 @@ struct State {
     tray: Option<Tray>,
     /// Started by Windows at sign-in (`--background`), without a window.
     background: bool,
+    /// The start of a clock that never goes back, for the rules' samples.
+    started: Instant,
+    /// The last notification was an alert, so clicking it opens "Why is my PC slow?".
+    last_note_was_alert: bool,
 }
 
 /// How many new app icons are read per update; the rest follow in the next seconds.
@@ -148,6 +152,8 @@ impl State {
             why: WhyPage::new(),
             tray: None,
             background,
+            started: Instant::now(),
+            last_note_was_alert: false,
         }
     }
 
@@ -213,7 +219,7 @@ impl State {
             return;
         }
         let sample = why_page::sample(&why_page::Inputs {
-            time: seismo_history::time::now(),
+            time: i64::try_from(self.started.elapsed().as_millis()).unwrap_or(i64::MAX),
             groups: &self.all_groups,
             cpu: self.cpu.last() as f32,
             logical_cpus: current.logical_cpus,
@@ -226,7 +232,10 @@ impl State {
             power: seismo_collect::system::power_status(),
             uptime: seismo_collect::system::uptime_ms(),
         });
-        let alerts = self.why.push(sample, &alert_settings(&self.settings));
+        let can_show = self.has_tray_icon();
+        let alerts = self
+            .why
+            .push(sample, &alert_settings(&self.settings), can_show);
         if alerts.is_empty() {
             return;
         }
@@ -234,6 +243,7 @@ impl State {
             for a in &alerts {
                 tray.notify(&a.title, &a.text);
             }
+            self.last_note_was_alert = true;
         }
         if ui.get_page() == Page::Alerts && ui.window().is_visible() {
             self.why.render_log(ui);
@@ -261,8 +271,10 @@ impl State {
 
     /// Shows an app in the live view: selected, and scrolled into view.
     fn show_in_live(&mut self, ui: &MainWindow, id: &str) {
+        // Only the text is reset: the filter box's own "edited" callback would borrow the
+        // state again while it is borrowed here.
         self.filter.clear();
-        ui.invoke_clear_filter();
+        ui.invoke_reset_filter();
         self.selected = id.to_string();
         ui.set_page(Page::Live);
         self.render(ui);
@@ -1178,7 +1190,9 @@ fn main() -> Result<(), slint::PlatformError> {
                         }
                         TrayEvent::NotificationClicked => {
                             show_window(&ui, &st);
-                            ui.set_page(Page::Why);
+                            if st.borrow().last_note_was_alert {
+                                ui.set_page(Page::Why);
+                            }
                         }
                         TrayEvent::EndSession => {}
                     }
@@ -1228,6 +1242,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         "Seismo is still recording",
                         "It keeps the history for Rewind from here. Right-click the icon to quit.",
                     );
+                    s.last_note_was_alert = false;
                 }
                 s.settings.tray_note_shown = true;
                 s.settings.save();

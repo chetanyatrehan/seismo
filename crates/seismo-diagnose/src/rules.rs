@@ -164,8 +164,37 @@ pub fn report(w: &Window) -> Report {
     gpu_busy(w, &mut r);
     windows_busy(w, &mut r);
     just_started(latest, &mut r);
+    merge_causes(&mut r);
     r.findings.sort_by_key(|f| std::cmp::Reverse(f.severity));
     r
+}
+
+/// One cause is one finding: an app the "CPU busy" finding names gets no second card, a
+/// commit limit near full is told on the memory card, and a browser is only something to
+/// know when the memory card already names what holds memory.
+fn merge_causes(r: &mut Report) {
+    let busy: Vec<String> = r
+        .findings
+        .iter()
+        .filter(|f| f.rule == Rule::CpuBusy)
+        .flat_map(|f| f.apps.iter().map(|a| a.id.clone()))
+        .collect();
+    r.findings
+        .retain(|f| !(f.rule == Rule::AppCpu && f.apps.iter().all(|a| busy.contains(&a.id))));
+    let commit = r.findings.iter().position(|f| f.rule == Rule::CommitFull);
+    let memory = r.findings.iter().position(|f| f.rule == Rule::MemoryFull);
+    if let (Some(c), Some(m)) = (commit, memory) {
+        let commit = r.findings.remove(c);
+        let m = if c < m { m - 1 } else { m };
+        let card = &mut r.findings[m];
+        card.severity = card.severity.max(commit.severity);
+        card.detail = format!("{} {}", commit.title, card.detail);
+    }
+    if r.findings.iter().any(|f| f.rule == Rule::MemoryFull) {
+        for f in r.findings.iter_mut().filter(|f| f.rule == Rule::Browser) {
+            f.severity = Severity::Info;
+        }
+    }
 }
 
 fn app_ref(a: &AppUse, value: String) -> AppRef {
@@ -355,16 +384,19 @@ fn browsers(latest: &Sample, r: &mut Report) {
     }
 }
 
+/// Where the power comes from, in words.
+fn power_words(s: &Sample) -> &'static str {
+    match (s.power_known, s.on_battery, s.battery_saver) {
+        (false, ..) => "power source unknown",
+        (true, true, true) => "on battery, battery saver on",
+        (true, true, false) => "on battery",
+        (true, false, true) => "plugged in, energy saver on",
+        (true, false, false) => "plugged in",
+    }
+}
+
 fn cpu_slowed(w: &Window, latest: &Sample, r: &mut Report) {
-    let power = if latest.on_battery {
-        if latest.battery_saver {
-            "on battery, battery saver on"
-        } else {
-            "on battery"
-        }
-    } else {
-        "plugged in"
-    };
+    let power = power_words(latest);
     let Some(last) = w.last(SHORT) else {
         r.checks.push(collecting("CPU speed"));
         return;
@@ -389,10 +421,21 @@ fn cpu_slowed(w: &Window, latest: &Sample, r: &mut Report) {
     if !slowed {
         return;
     }
-    let (title, detail) = if latest.battery_saver {
+    let (title, detail) = if !latest.power_known {
+        (
+            format!("The CPU is running at {speed:.0}% of its normal speed while it is busy."),
+            "Windows may be saving power, or the PC may be too hot (keep its vents free). Seismo cannot read the temperature without admin rights.".to_string(),
+        )
+    } else if latest.battery_saver && latest.on_battery {
         (
             format!("Battery saver is slowing the CPU to {speed:.0}% of its normal speed."),
             "Turn battery saver off, or plug in the charger, for full speed.".to_string(),
+        )
+    } else if latest.battery_saver {
+        (
+            format!("Energy saver is slowing the CPU to {speed:.0}% of its normal speed."),
+            "Turn energy saver off in Settings, System, Power & battery, for full speed."
+                .to_string(),
         )
     } else if latest.on_battery {
         (
@@ -498,7 +541,7 @@ fn windows_busy(w: &Window, r: &mut Report) {
 
 fn just_started(latest: &Sample, r: &mut Report) {
     r.checks.push(Check {
-        label: "Windows running for",
+        label: "Since Windows last restarted",
         value: uptime_words(latest.uptime),
         ok: latest.uptime >= JUST_STARTED,
     });
@@ -509,7 +552,7 @@ fn just_started(latest: &Sample, r: &mut Report) {
         rule: Rule::JustStarted,
         severity: Severity::Info,
         title: format!(
-            "Windows started {} ago.",
+            "Windows restarted {} ago.",
             uptime_words(latest.uptime.max(MINUTE))
         ),
         detail:
@@ -558,6 +601,7 @@ mod tests {
             commit_limit: 20 * GB,
             gpu: 5.0,
             cpu_speed: Some(100.0),
+            power_known: true,
             on_battery: false,
             battery_saver: false,
             uptime: 60 * MINUTE + time,
@@ -642,7 +686,7 @@ mod tests {
             s.commit_used = 19 * GB;
             s.apps.push(app("app:big", "big.exe", 0.0, 6 * GB));
         }));
-        assert_eq!(rules(&r), vec![Rule::MemoryFull, Rule::CommitFull]);
+        assert_eq!(rules(&r), vec![Rule::MemoryFull]);
         assert_eq!(r.findings[0].severity, Severity::Problem);
         assert_eq!(r.findings[0].apps[0].title, "big");
         assert_eq!(r.findings[0].apps[0].value, "6.0 GB");
@@ -755,6 +799,68 @@ mod tests {
                 .apps[0]
                 .title,
             "game"
+        );
+    }
+
+    #[test]
+    fn one_cause_is_one_finding() {
+        // One runaway app: the CPU is busy because of it, for 5 minutes too.
+        let r = report(&window(310, |s| {
+            s.cpu = 99.0;
+            s.apps.push(app("app:runaway", "runaway.exe", 90.0, GB));
+        }));
+        assert_eq!(rules(&r), vec![Rule::CpuBusy]);
+        // Memory and the commit limit: one card.
+        let r = report(&window(10, |s| {
+            s.memory_used = 15 * GB;
+            s.commit_used = 19 * GB;
+            let mut b = app("app:chrome.exe", "chrome.exe", 1.0, 3 * GB);
+            b.processes = 40;
+            s.apps.push(b);
+        }));
+        assert_eq!(rules(&r), vec![Rule::MemoryFull, Rule::Browser]);
+        assert!(
+            r.findings[0]
+                .detail
+                .starts_with("Windows is close to its memory limit")
+        );
+        assert_eq!(r.findings[1].severity, Severity::Info);
+    }
+
+    #[test]
+    fn energy_saver_while_plugged_in_and_an_unknown_power_source() {
+        let saver = report(&window(40, |s| {
+            s.cpu = 60.0;
+            s.cpu_speed = Some(50.0);
+            s.battery_saver = true;
+        }));
+        let f = saver
+            .findings
+            .iter()
+            .find(|f| f.rule == Rule::CpuSlowed)
+            .unwrap();
+        assert!(
+            f.title.starts_with("Energy saver is slowing the CPU"),
+            "{}",
+            f.title
+        );
+        assert!(!f.detail.contains("charger"));
+        let unknown = report(&window(40, |s| {
+            s.cpu = 60.0;
+            s.cpu_speed = Some(50.0);
+            s.power_known = false;
+        }));
+        let f = unknown
+            .findings
+            .iter()
+            .find(|f| f.rule == Rule::CpuSlowed)
+            .unwrap();
+        assert!(f.detail.starts_with("Windows may be saving power"));
+        assert!(
+            unknown
+                .checks
+                .iter()
+                .any(|c| c.value.contains("power source unknown"))
         );
     }
 

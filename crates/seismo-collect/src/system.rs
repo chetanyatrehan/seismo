@@ -100,11 +100,15 @@ pub struct PowerStatus {
     pub battery_percent: Option<u8>,
 }
 
-/// The power source and battery saver, or `None` if Windows cannot say.
+/// The power source and battery saver, or `None` if Windows cannot say where the power
+/// comes from.
 pub fn power_status() -> Option<PowerStatus> {
     let mut s = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
     // SAFETY: `s` is a live local that Windows fills in.
     unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut s) }.ok()?;
+    if s.ACLineStatus == 255 {
+        return None;
+    }
     Some(PowerStatus {
         // 0 = on battery, 1 = plugged in, 255 = unknown.
         on_battery: s.ACLineStatus == 0,
