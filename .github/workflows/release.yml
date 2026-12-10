@@ -11,7 +11,8 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
-# Read-only by default; only the last job may write, and only to create the draft.
+# Read-only by default. Only two small jobs get more: "attest" may sign the files (and runs
+# no code from the build), and "draft" may create the draft release.
 permissions:
   contents: read
 
@@ -28,11 +29,9 @@ jobs:
     name: Build the installer and the zip
     runs-on: windows-latest
     timeout-minutes: 45
+    # Builds run every dependency's build scripts and tests, so this job cannot sign anything.
     permissions:
       contents: read
-      # For the build provenance attestation (public repositories only).
-      id-token: write
-      attestations: write
     steps:
       # Actions are pinned to commit SHAs because tags can be moved to malicious code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,14 +69,6 @@ jobs:
           ./scripts/release-notes.ps1 -Version $Matches[1] -Out dist/release-notes.md -AllowMissing:$allow
           Get-Content dist/release-notes.md | Add-Content $env:GITHUB_STEP_SUMMARY
 
-      - name: Attest where the files were built
-        if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            dist/*.exe
-            dist/*.zip
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: seismo-release
@@ -89,11 +80,65 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The same supply-chain checks as CI, so a release never skips them.
+  checks:
+    name: Dependencies
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that every locked crate is at least 14 days old
+        shell: pwsh
+        run: ./scripts/check-dependency-age.ps1
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      # Built from source with its own lockfile, without a cache.
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.22.0 --locked
+
+      - name: Licenses, advisories, banned crates and sources
+        run: cargo deny --locked check
+
+  # Signs where the files were built (public repositories only). It only downloads the
+  # files the build made and attests them; no code from the build runs here.
+  attest:
+    name: Attest where the files were built
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: seismo-release
+          path: dist
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
+
   draft:
     name: Create the draft release
-    needs: build
-    # Only a pushed tag drafts a release; a run started by hand only builds.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build, checks, attest]
+    # Only a pushed tag drafts a release, and only when the build and the checks passed;
+    # "attest" is skipped while the repository is private. A run started by hand only builds.
+    if: >-
+      always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build.result == 'success' && needs.checks.result == 'success' &&
+      (needs.attest.result == 'success' || needs.attest.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -112,9 +157,9 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          # Versions before 1.0.0, and ones such as 1.1.0-rc.1, are marked as pre-releases.
+          # Versions before 1.0.0 are marked as pre-releases.
           prerelease=
-          case "$TAG" in v0.*|*-*) prerelease=--prerelease ;; esac
+          case "$TAG" in v0.*) prerelease=--prerelease ;; esac
           gh release create "$TAG" --draft --verify-tag $prerelease \
             --title "Seismo ${TAG#v}" \
             --notes-file release-notes.md \

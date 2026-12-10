@@ -58,11 +58,11 @@ jobs:
       - name: Release build
         run: cargo build --release --locked
 
-      # NSIS is downloaded once and checked against its SHA-256 by get-nsis.ps1.
+      # Only NSIS's zip is cached; get-nsis.ps1 checks its SHA-256 and extracts it afresh.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: tools
-          key: nsis-3.12-${{ hashFiles('scripts/get-nsis.ps1') }}
+          path: tools/nsis-3.12.zip
+          key: nsis-3.12-zip-${{ hashFiles('scripts/get-nsis.ps1') }}
 
       # The installer and the zip, as a release would make them. Also fails when a new
       # dependency has no license file for THIRD-PARTY-NOTICES.txt.

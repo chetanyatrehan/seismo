@@ -73,6 +73,18 @@ deny = [
   { name = "rustls", reason = "Seismo has no network access." },
 ]
 
+# Nor the Windows API's networking parts: sockets, HTTP and the Internet functions.
+[[bans.features]]
+crate = "windows"
+deny = [
+  "Win32_Networking",
+  "Win32_Networking_WinSock",
+  "Win32_Networking_WinHttp",
+  "Win32_Networking_WinInet",
+  "Win32_NetworkManagement",
+  "Web",
+]
+
 [sources]
 # Only crates.io. No git dependencies and no other registries.
 unknown-registry = "deny"

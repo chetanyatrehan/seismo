@@ -18,7 +18,8 @@ $url = "https://downloads.sourceforge.net/project/nsis/NSIS%203/$version/nsis-$v
 
 $home_ = Join-Path $Dir "nsis-$version"
 $makensis = Join-Path $home_ 'makensis.exe'
-if (Test-Path -LiteralPath $makensis) { return $makensis }
+# The folder is extracted again every time from the zip whose SHA-256 was just checked, so
+# a changed or stale NSIS folder (for example from a build cache) is never used.
 
 New-Item -ItemType Directory -Force $Dir | Out-Null
 $zip = Join-Path $Dir "nsis-$version.zip"
@@ -40,7 +41,6 @@ if ($got -ne $sha256) {
     throw "nsis-$version.zip has SHA-256 $got, expected $sha256. Not using it."
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-# A folder left by an earlier, interrupted extraction would make extracting fail.
 if (Test-Path -LiteralPath $home_) { Remove-Item -LiteralPath $home_ -Recurse -Force }
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $Dir)
 if (-not (Test-Path -LiteralPath $makensis)) { throw "makensis.exe not found in $home_" }
