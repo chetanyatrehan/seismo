@@ -1,6 +1,7 @@
 //! Compiles the `.slint` UI files into Rust code, and gives seismo.exe its Windows resources:
 //! the icon, the version information shown in Explorer and Task Manager, and the
-//! application manifest.
+//! application manifest. It also draws the picture on the installer's first and last page
+//! (`seismo-setup.bmp`), which `scripts/package.ps1` passes to NSIS.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,7 @@ fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
     let ico = out.join("seismo.ico");
     std::fs::write(&ico, icon_file()).expect("the icon is written");
+    std::fs::write(out.join("seismo-setup.bmp"), setup_bitmap()).expect("the bitmap is written");
     let manifest = out.join("seismo.manifest");
     std::fs::write(&manifest, manifest_xml()).expect("the manifest is written");
     let rc = out.join("seismo.rc");
@@ -106,6 +108,117 @@ fn dib(size: u32, rgba: &[u8]) -> Vec<u8> {
         }
     }
     out.resize(out.len() + mask_row * n, 0);
+    out
+}
+
+/// The installer's side picture, 164 x 314 at 100% scale, drawn at twice that so it stays
+/// sharp at 200%: Seismo's graphite with a fine ruled grid, the icon, and a seismic trace
+/// in paper colour that ends in the red pen dot. A 24-bit BMP.
+fn setup_bitmap() -> Vec<u8> {
+    const W: usize = 328;
+    const H: usize = 628;
+    const GRAPHITE: [f32; 3] = [0x24 as f32, 0x23 as f32, 0x1f as f32];
+    const GRID: [f32; 3] = [0x31 as f32, 0x30 as f32, 0x2b as f32];
+    const GRID_MAJOR: [f32; 3] = [0x3b as f32, 0x3a as f32, 0x34 as f32];
+    const PAPER: [f32; 3] = [0xf1 as f32, 0xef as f32, 0xe9 as f32];
+    const RED: [f32; 3] = [0xff as f32, 0x6b as f32, 0x7c as f32];
+    // The trace, in pixels: flat, a small tremor, the big event, settling, flat.
+    const TRACE: [(f32, f32); 12] = [
+        (0.0, 470.0),
+        (70.0, 470.0),
+        (86.0, 452.0),
+        (100.0, 490.0),
+        (114.0, 462.0),
+        (132.0, 470.0),
+        (150.0, 376.0),
+        (172.0, 566.0),
+        (194.0, 420.0),
+        (214.0, 498.0),
+        (234.0, 470.0),
+        (262.0, 470.0),
+    ];
+    let dot = TRACE[TRACE.len() - 1];
+    let mut rgb = vec![[0f32; 3]; W * H];
+    for (i, px) in rgb.iter_mut().enumerate() {
+        let (x, y) = (i % W, i / W);
+        *px = if x % 80 == 39 || y % 80 == 39 {
+            GRID_MAJOR
+        } else if x % 16 == 7 || y % 16 == 7 {
+            GRID
+        } else {
+            GRAPHITE
+        };
+    }
+    // The trace and the dot, 4 x 4 samples per pixel.
+    let distance_to_segment = |x: f32, y: f32, a: (f32, f32), b: (f32, f32)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        ((x - a.0 - t * dx).powi(2) + (y - a.1 - t * dy).powi(2)).sqrt()
+    };
+    for y in 340..600 {
+        for x in 0..W {
+            let mut paper = 0;
+            let mut red = 0;
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let (fx, fy) = (
+                        x as f32 + (sx as f32 + 0.5) / 4.0,
+                        y as f32 + (sy as f32 + 0.5) / 4.0,
+                    );
+                    if ((fx - dot.0).powi(2) + (fy - dot.1).powi(2)).sqrt() <= 11.0 {
+                        red += 1;
+                    } else if TRACE
+                        .windows(2)
+                        .any(|w| distance_to_segment(fx, fy, w[0], w[1]) <= 3.0)
+                    {
+                        paper += 1;
+                    }
+                }
+            }
+            let px = &mut rgb[y * W + x];
+            for k in 0..3 {
+                px[k] = (px[k] * (16 - paper - red) as f32
+                    + PAPER[k] * paper as f32
+                    + RED[k] * red as f32)
+                    / 16.0;
+            }
+        }
+    }
+    // The icon, 128 px, centred in the upper part.
+    let icon = app_icon::draw(128);
+    let (ox, oy) = ((W - 128) / 2, 120);
+    for iy in 0..128 {
+        for ix in 0..128 {
+            let at = (iy * 128 + ix) * 4;
+            let alpha = icon[at + 3] as f32 / 255.0;
+            let px = &mut rgb[(oy + iy) * W + ox + ix];
+            for k in 0..3 {
+                px[k] = px[k] * (1.0 - alpha) + icon[at + k] as f32 * alpha;
+            }
+        }
+    }
+    // BMP: file header, BITMAPINFOHEADER, rows from the bottom up, each padded to 4 bytes.
+    let row = (W * 3).div_ceil(4) * 4;
+    let size = 54 + row * H;
+    let mut out = Vec::with_capacity(size);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&(size as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(W as i32).to_le_bytes());
+    out.extend_from_slice(&(H as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&[0u8; 24]);
+    for y in (0..H).rev() {
+        let start = out.len();
+        for x in 0..W {
+            let [r, g, b] = rgb[y * W + x];
+            out.extend_from_slice(&[b.round() as u8, g.round() as u8, r.round() as u8]);
+        }
+        out.resize(start + row, 0);
+    }
     out
 }
 

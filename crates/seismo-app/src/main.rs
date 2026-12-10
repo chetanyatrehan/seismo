@@ -1211,8 +1211,6 @@ fn repair_autostart() {
     }
 }
 
-/// Writes start-up milestones, in ms since the process was created, to the file named by
-/// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
 /// THIRD-PARTY-NOTICES.txt next to seismo.exe, where the installer and the zip put it.
 fn notices_path() -> Option<std::path::PathBuf> {
     Some(
@@ -1230,6 +1228,8 @@ fn app_icon_image(size: u32) -> slint::Image {
     slint::Image::from_rgba8(buffer)
 }
 
+/// Writes start-up milestones, in ms since the process was created, to the file named by
+/// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
 fn startup_mark(label: &str) {
     use std::io::Write as _;
     let Some(path) = std::env::var_os("SEISMO_STARTUP_LOG") else {
