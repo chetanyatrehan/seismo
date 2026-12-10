@@ -1,4 +1,4 @@
-//! Small things handed to Windows: opening a file's folder, copying text.
+//! Small things handed to Windows: opening a file or its folder, copying text.
 
 use windows::Win32::Foundation::{GlobalFree, HANDLE};
 use windows::Win32::System::DataExchange::{
@@ -14,6 +14,16 @@ pub fn open_file_location(path: &str) -> std::io::Result<()> {
     // Windows paths cannot contain a double quote, so the path cannot break out of them.
     std::process::Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{path}\""))
+        .spawn()
+        .map(|_| ())
+}
+
+/// Opens a file with the app Windows uses for its type, through File Explorer.
+pub fn open_file(path: &str) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    // Quoted for paths with spaces; Windows paths cannot contain a double quote.
+    std::process::Command::new("explorer.exe")
+        .raw_arg(format!("\"{path}\""))
         .spawn()
         .map(|_| ())
 }

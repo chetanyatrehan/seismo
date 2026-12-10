@@ -1136,7 +1136,7 @@ fn apply_theme(ui: &MainWindow, choice: ThemeChoice) {
         ThemeChoice::Dark => true,
         ThemeChoice::System => seismo_collect::system::apps_use_dark_theme().unwrap_or(false),
     };
-    ui.global::<Theme>().set_dark(dark);
+    ui.invoke_set_look(dark);
     ui.set_theme_choice(
         match choice {
             ThemeChoice::System => "system",
@@ -1212,6 +1212,15 @@ fn repair_autostart() {
 
 /// Writes start-up milestones, in ms since the process was created, to the file named by
 /// the `SEISMO_STARTUP_LOG` environment variable. Does nothing when it is not set.
+/// THIRD-PARTY-NOTICES.txt next to seismo.exe, where the installer and the zip put it.
+fn notices_path() -> Option<std::path::PathBuf> {
+    Some(
+        std::env::current_exe()
+            .ok()?
+            .with_file_name("THIRD-PARTY-NOTICES.txt"),
+    )
+}
+
 /// Seismo's icon as a Slint image, for the window's title bar and the taskbar.
 fn app_icon_image(size: u32) -> slint::Image {
     let pixels = app_icon::draw(size);
@@ -1255,6 +1264,13 @@ fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
     startup_mark("window created");
     ui.set_app_icon(app_icon_image(64));
+    ui.set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.set_notices_found(notices_path().is_some_and(|p| p.is_file()));
+    ui.on_open_notices(|| {
+        if let Some(path) = notices_path().filter(|p| p.is_file()) {
+            let _ = seismo_collect::shell::open_file(&path.to_string_lossy());
+        }
+    });
     // Saved settings. SEISMO_THEME=light or dark overrides the saved theme for this run.
     let saved = Settings::load();
     ui.set_show_graphs(saved.show_graphs);
