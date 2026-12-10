@@ -9,6 +9,14 @@ All notable changes to Seismo are listed here. The format follows [Keep a Change
 - The website, [seismoapp.vercel.app](https://seismoapp.vercel.app): a tour of every part of Seismo, downloads with checksums, the performance budget and a manual. Its source is in `site/`, and CI checks its pages and links.
 - A README with a banner, a preview and build instructions, and a roadmap for 1.0.0.
 
+### Security
+
+- A program that uses the name of a critical Windows process, such as `csrss.exe`, and hides its path can no longer pass for Windows: Seismo reads long paths, and a process a normal user can open to end is treated like any other app.
+- The Startup page lists every task in Seismo's own Task Scheduler folder that is not one of its delays, lists Startup folder files with unusual names, and reads all task folders.
+- A damaged or edited `boots.txt` can no longer crash the Startup page or stop it reading new starts.
+- Paths handed to File Explorer are checked first; app names from exe files are kept short; ending a very deep process tree cannot overflow the stack; only your own startup entries can be delayed.
+- Releases run the dependency checks before publishing, sign their files in a job that runs no build code, and get NSIS fresh from its checked download.
+
 ## 0.1.0 - 2026-12-10
 
 The first pre-release: everything planned for 1.0.0 is in it. Before 1.0.0 come the website, the repository going public and code signing.
