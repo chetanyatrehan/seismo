@@ -555,6 +555,7 @@ impl State {
             own_pid: std::process::id(),
             windows_dir: self.collector.windows_dir(),
             total_memory: self.memory.total,
+            user_can_end: seismo_collect::actions::user_can_end,
         };
         let models = view::rows(&groups, &self.expanded, &ctx);
         self.layout = view::layout(&models);
@@ -756,10 +757,12 @@ impl State {
         };
         let Some(current) = &self.current else { return };
         let lookup = |pid| exe_path(pid);
+        let can_end = |pid| seismo_collect::actions::user_can_end(pid);
         let ctx = PlanContext {
             own_pid: std::process::id(),
             windows_dir: self.collector.windows_dir(),
             exe_path: &lookup,
+            user_can_end: &can_end,
         };
         let plan = plan(&current.processes, &keys, &ctx);
         let d = end_task::dialog(&name, &plan, tree);

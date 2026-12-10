@@ -26,8 +26,11 @@ pub struct ProtectionInput<'a> {
     /// Full path of the exe, if the collector could read it. Some system processes cannot
     /// be opened without admin rights, so this is often `None` for them.
     pub exe_path: Option<&'a str>,
-    /// Whether Windows marks the process as critical (ending it stops the PC), if known.
-    pub is_critical: Option<bool>,
+    /// Whether the current user can open the process to end it. Only asked for when the
+    /// name is a Windows system name and the path is unknown (see [`needs_end_check`]):
+    /// the real system processes can never be opened that way without admin rights, so a
+    /// process that can is a program using the name, not Windows. `None` when not checked.
+    pub user_can_end: Option<bool>,
     /// Seismo's own process ID.
     pub own_pid: Pid,
     /// The Windows folder, usually `C:\Windows`.
@@ -51,16 +54,25 @@ const CRITICAL_IMAGES: [&str; 7] = [
     "lsaiso.exe",
 ];
 
+/// Whether [`protection`] needs [`ProtectionInput::user_can_end`] for this process: its name
+/// is one of Windows' own and its path is unknown.
+pub fn needs_end_check(name: &str, exe_path: Option<&str>) -> bool {
+    let name = name.to_lowercase();
+    exe_path.is_none()
+        && (PSEUDO_PROCESSES.contains(&name.as_str()) || CRITICAL_IMAGES.contains(&name.as_str()))
+}
+
 pub fn protection(p: &ProtectionInput<'_>) -> Protection {
     let name = p.name.to_lowercase();
 
     if p.pid == 0 || p.pid == 4 {
         return Protection::Blocked(CRASHES_WINDOWS);
     }
-    if p.is_critical == Some(true) {
-        return Protection::Blocked(CRASHES_WINDOWS);
-    }
-    if p.exe_path.is_none() && PSEUDO_PROCESSES.contains(&name.as_str()) {
+    // A Windows name with an unknown path: the real process cannot be opened by a normal
+    // user, so stay on the safe side, unless this one can be opened to end it, which only
+    // a program using the name allows (malware may call itself csrss.exe).
+    let opens_like_an_app = p.user_can_end == Some(true);
+    if p.exe_path.is_none() && PSEUDO_PROCESSES.contains(&name.as_str()) && !opens_like_an_app {
         return Protection::Blocked(CRASHES_WINDOWS);
     }
     if CRITICAL_IMAGES.contains(&name.as_str()) {
@@ -69,11 +81,10 @@ pub fn protection(p: &ProtectionInput<'_>) -> Protection {
             Some(path) if in_system32(path, p.windows_dir) => {
                 return Protection::Blocked(CRASHES_WINDOWS);
             }
-            // Unknown path: the process could not be opened, which is what happens with the
-            // real one. Stay on the safe side.
-            None => return Protection::Blocked(CRASHES_WINDOWS),
-            // A system name outside System32 is not Windows. Treat it like any other app.
-            Some(_) => {}
+            None if !opens_like_an_app => return Protection::Blocked(CRASHES_WINDOWS),
+            // A system name outside System32, or one this user can end, is not Windows.
+            // Treat it like any other app.
+            _ => {}
         }
     }
 
@@ -111,7 +122,7 @@ mod tests {
             pid,
             name,
             exe_path,
-            is_critical: None,
+            user_can_end: None,
             own_pid: 9999,
             windows_dir: r"C:\Windows",
         }
@@ -169,14 +180,26 @@ mod tests {
     }
 
     #[test]
-    fn processes_windows_marks_critical_are_blocked() {
-        let mut p = input(
-            1234,
-            "something.exe",
-            Some(r"C:\Program Files\x\something.exe"),
-        );
-        p.is_critical = Some(true);
-        assert!(is_blocked(&p));
+    fn a_system_name_this_user_can_end_is_not_protected() {
+        // A program named csrss.exe whose path cannot be read (for example a very long one)
+        // but which a normal user can open to end: it is not Windows.
+        let mut fake = input(5000, "csrss.exe", None);
+        assert!(needs_end_check(fake.name, fake.exe_path));
+        fake.user_can_end = Some(true);
+        assert_eq!(protection(&fake), Protection::Normal);
+        let mut pseudo = input(5001, "Registry", None);
+        pseudo.user_can_end = Some(true);
+        assert_eq!(protection(&pseudo), Protection::Normal);
+        // The real one cannot be opened: still blocked.
+        let mut real = input(700, "csrss.exe", None);
+        real.user_can_end = Some(false);
+        assert!(is_blocked(&real));
+        // Not asked for when the path is known or the name is not Windows'.
+        assert!(!needs_end_check(
+            "csrss.exe",
+            Some(r"C:\Windows\System32\csrss.exe")
+        ));
+        assert!(!needs_end_check("notepad.exe", None));
     }
 
     #[test]

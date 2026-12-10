@@ -9,6 +9,13 @@ use windows::Win32::System::Threading::{
 
 use crate::handle::ProcessHandle;
 
+/// Whether the current user can open the process to end it. Windows' own system processes
+/// can never be opened that way without admin rights, so this tells a real one from a
+/// program that only uses its name. Ends nothing.
+pub fn user_can_end(pid: u32) -> bool {
+    ProcessHandle::open(pid, PROCESS_TERMINATE).is_ok()
+}
+
 /// Why a process could not be ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EndError {

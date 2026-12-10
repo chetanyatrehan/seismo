@@ -121,6 +121,11 @@ fn switch(places: &Places, entry: &Entry, on: bool) -> String {
 /// Starts the entry a minute after sign-in: a task that runs its command, then the entry
 /// turned off. If turning it off fails, the task is removed again, so it never starts twice.
 fn delay(places: &Places, folder: &str, entry: &Entry) -> String {
+    // Only the user's own Run key and Startup folder: the button offers nothing else, and
+    // this keeps it that way if a request ever came from somewhere else.
+    if !entry.source.can_delay() || !entry.switchable {
+        return format!("{} cannot be delayed.", entry.name);
+    }
     let Some(user) = tasks::current_user() else {
         return "Could not find out the current user's name.".into();
     };

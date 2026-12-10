@@ -109,7 +109,8 @@ fn folders_below(f: ITaskFolder) -> Vec<ITaskFolder> {
             }
         }
         out.push(f);
-        if out.len() > 2_000 {
+        // A bound against an endless walk, far above any real Task Scheduler.
+        if out.len() > 20_000 {
             break;
         }
     }
@@ -120,7 +121,8 @@ fn text(b: windows::core::Result<BSTR>) -> String {
     b.map(|b| b.to_string()).unwrap_or_default()
 }
 
-/// Scheduled tasks that run at sign-in, except Windows' own and Seismo's delay tasks.
+/// Scheduled tasks that run at sign-in, except Windows' own and Seismo's delay tasks. Any
+/// other task in Seismo's folder is listed like any task, so nothing can hide there.
 pub fn logon_tasks() -> windows::core::Result<Vec<Entry>> {
     let _com = Com::init()?;
     let service = service()?;
@@ -130,12 +132,16 @@ pub fn logon_tasks() -> windows::core::Result<Vec<Entry>> {
         // SAFETY: `f` is a live folder.
         let path = text(unsafe { f.Path() });
         let path_slash = format!("{}\\", path.trim_end_matches('\\'));
-        if path_slash.starts_with(WINDOWS_FOLDER) || path_slash.eq_ignore_ascii_case(&seismo) {
+        if path_slash.starts_with(WINDOWS_FOLDER) {
             continue;
         }
+        let in_seismo = path_slash.eq_ignore_ascii_case(&seismo);
         for t in tasks_in(&f) {
             // SAFETY: `t` is a live registered task.
             let xml = text(unsafe { t.Xml() });
+            if in_seismo && startup::read_delay_task(&xml).is_some() {
+                continue;
+            }
             let Some(command) = startup::read_logon_task(&xml) else {
                 continue;
             };

@@ -41,6 +41,8 @@ pub fn with_descendants(processes: &[ProcessSample], roots: &[ProcessKey]) -> Ve
     out
 }
 
+/// Adds `key` and its descendants to `out`, each child before its parent. A stack instead
+/// of recursion, so a very long chain of child processes cannot overflow the stack.
 fn visit(
     key: ProcessKey,
     children: &HashMap<ProcessKey, Vec<ProcessKey>>,
@@ -50,10 +52,20 @@ fn visit(
     if !seen.insert(key) {
         return;
     }
-    for child in children.get(&key).into_iter().flatten() {
-        visit(*child, children, seen, out);
+    // Each entry is a process and how many of its children were visited so far.
+    let mut stack = vec![(key, 0usize)];
+    while let Some((current, next)) = stack.pop() {
+        let kids = children.get(&current).map(Vec::as_slice).unwrap_or(&[]);
+        match kids.get(next) {
+            Some(child) => {
+                stack.push((current, next + 1));
+                if seen.insert(*child) {
+                    stack.push((*child, 0));
+                }
+            }
+            None => out.push(current),
+        }
     }
-    out.push(key);
 }
 
 /// One process in a plan.
@@ -87,6 +99,9 @@ pub struct PlanContext<'a> {
     pub windows_dir: &'a str,
     /// Exe path for a process, if it can be read.
     pub exe_path: &'a dyn Fn(Pid) -> Option<String>,
+    /// Whether the current user can open a process to end it; asked only for Windows
+    /// names whose path is unknown.
+    pub user_can_end: &'a dyn Fn(Pid) -> bool,
 }
 
 /// Builds the plan for ending `keys` (already in the order they should be ended).
@@ -102,7 +117,8 @@ pub fn plan(processes: &[ProcessSample], keys: &[ProcessKey], ctx: &PlanContext<
             pid: p.pid,
             name: &p.name,
             exe_path: path.as_deref(),
-            is_critical: None,
+            user_can_end: crate::protect::needs_end_check(&p.name, path.as_deref())
+                .then(|| (ctx.user_can_end)(p.pid)),
             own_pid: ctx.own_pid,
             windows_dir: ctx.windows_dir,
         };
@@ -157,13 +173,32 @@ mod tests {
     }
 
     const NO_PATH: &dyn Fn(Pid) -> Option<String> = &|_| None;
+    const CANNOT_END: &dyn Fn(Pid) -> bool = &|_| false;
 
     fn ctx() -> PlanContext<'static> {
         PlanContext {
             own_pid: 999,
             windows_dir: r"C:\Windows",
             exe_path: NO_PATH,
+            user_can_end: CANNOT_END,
         }
+    }
+
+    #[test]
+    fn a_very_deep_chain_of_children_does_not_overflow() {
+        // 100,000 generations: recursion would overflow the stack long before this.
+        let n: Pid = 100_000;
+        let ps: Vec<ProcessSample> = (1..=n)
+            .map(|pid| p(pid + 10, pid + 9, 1, "x.exe"))
+            .collect();
+        let order = with_descendants(&ps, &[key(11, 1)]);
+        assert_eq!(order.len(), n as usize);
+        assert_eq!(
+            order.first(),
+            Some(&key(n + 10, 1)),
+            "the deepest child comes first"
+        );
+        assert_eq!(order.last(), Some(&key(11, 1)), "the root comes last");
     }
 
     #[test]
@@ -234,6 +269,7 @@ mod tests {
             own_pid: 999,
             windows_dir: r"C:\Windows",
             exe_path: fake,
+            user_can_end: CANNOT_END,
         };
         assert_eq!(
             plan(&ps, &[key(700, 1)], &c).to_end.len(),

@@ -447,8 +447,41 @@ pub fn to_text(boots: &[Boot]) -> String {
     s
 }
 
-/// Reads what [`to_text`] wrote. Lines that cannot be read are skipped.
+/// The earliest and latest start Seismo accepts from its file: 2000 to 2100.
+const OLDEST_START: Millis = 946_684_800_000;
+const NEWEST_START: Millis = 4_102_444_800_000;
+/// Every time in a start lies within a day of it.
+const START_SPAN: Millis = 86_400_000;
+/// At most this many startup apps are kept for one start.
+const MAX_APPS: usize = 500;
+
+/// Keeps a saved start only if its times make sense, and drops the times and apps that do
+/// not, so a damaged or edited file can never make the Startup page draw a timeline
+/// millions of seconds long or stop reading new starts.
+fn sane(mut b: Boot) -> Option<Boot> {
+    if !(OLDEST_START..=NEWEST_START).contains(&b.start) {
+        return None;
+    }
+    let within = |t: Option<Millis>| t.filter(|t| (b.start..=b.start + START_SPAN).contains(t));
+    b.sign_in_ready = within(b.sign_in_ready);
+    b.signed_in = within(b.signed_in);
+    b.taskbar_ready = within(b.taskbar_ready);
+    b.firmware_ms = b.firmware_ms.filter(|f| *f <= 600_000);
+    let start = b.start;
+    b.apps.retain(|a| {
+        a.started >= start && a.started <= a.finished && a.finished <= start + START_SPAN
+    });
+    b.apps.truncate(MAX_APPS);
+    Some(b)
+}
+
+/// Reads what [`to_text`] wrote. Lines that cannot be read are skipped, and so are starts
+/// whose times make no sense.
 pub fn from_text(text: &str) -> Vec<Boot> {
+    read_text(text).into_iter().filter_map(sane).collect()
+}
+
+fn read_text(text: &str) -> Vec<Boot> {
     let mut boots: Vec<Boot> = Vec::new();
     let opt = |s: &str| -> Option<Millis> { s.parse().ok() };
     for line in text.lines() {
@@ -722,8 +755,39 @@ mod tests {
         let merged = merge(boots.clone(), vec![later.clone()], 1);
         assert_eq!(merged, vec![later]);
         assert!(from_text("garbage\nB\tx\n").is_empty());
+    }
+
+    #[test]
+    fn times_that_make_no_sense_are_dropped() {
+        let start: Millis = 1_765_000_000_000; // December 2025
+        let text = format!(
+            "B\t{start}\t0\t4000\t{}\t{}\t{}\n\
+             A\t{}\t{}\tGood\tgood.exe\n\
+             A\t{}\t{}\tBackwards\tx.exe\n\
+             A\t{}\t{}\tForever\ty.exe\n\
+             B\t{}\t0\t\t\t\t\n\
+             B\t-5\t0\t\t\t\t\n",
+            start + 20_000,
+            start + 25_000,
+            i64::MAX,
+            start + 30_000,
+            start + 31_000,
+            start + 40_000,
+            start + 39_000,
+            start + 41_000,
+            i64::MAX,
+            i64::MAX,
+        );
+        let boots = from_text(&text);
+        assert_eq!(boots.len(), 1, "only the first start is plausible");
+        let b = &boots[0];
+        assert_eq!(b.sign_in_ready, Some(start + 20_000));
+        assert_eq!(b.taskbar_ready, None, "a time centuries away is dropped");
+        assert_eq!(b.apps.len(), 1);
+        assert_eq!(b.apps[0].name, "Good");
         // Older files have no command column.
-        let old = "B\t5\t0\t-\t-\t-\t-\nA\t10\t20\tOneDrive.exe\n";
+        let old =
+            "B\t1765000000000\t0\t-\t-\t-\t-\nA\t1765000000010\t1765000000020\tOneDrive.exe\n";
         assert_eq!(from_text(old)[0].apps[0].command, "OneDrive.exe");
     }
 

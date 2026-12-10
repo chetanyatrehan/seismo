@@ -24,21 +24,27 @@ use crate::handle::ProcessHandle;
 /// Full path of the process's exe, for example `C:\Program Files\Google\Chrome\Application\chrome.exe`.
 pub fn exe_path(pid: Pid) -> Option<String> {
     let process = ProcessHandle::open(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()?;
-    let mut buf = vec![0u16; 1024];
-    let mut len = buf.len() as u32;
-    // SAFETY: `buf` is a live buffer of `len` UTF-16 units; Windows writes at most that many
-    // and stores the written length in `len`. The handle stays open during the call.
-    unsafe {
-        QueryFullProcessImageNameW(
-            process.raw(),
-            PROCESS_NAME_WIN32,
-            PWSTR(buf.as_mut_ptr()),
-            &mut len,
-        )
-        .ok()?
-    };
-    buf.truncate(len as usize);
-    Some(String::from_utf16_lossy(&buf))
+    // Most paths fit in 1,024 units; a long path (up to 32,767 units) gets a second try,
+    // so a program cannot hide its path, and pass for a Windows process, by being deep.
+    for size in [1024usize, 32_768] {
+        let mut buf = vec![0u16; size];
+        let mut len = buf.len() as u32;
+        // SAFETY: `buf` is a live buffer of `len` UTF-16 units; Windows writes at most that
+        // many and stores the written length in `len`. The handle stays open during the call.
+        let read = unsafe {
+            QueryFullProcessImageNameW(
+                process.raw(),
+                PROCESS_NAME_WIN32,
+                PWSTR(buf.as_mut_ptr()),
+                &mut len,
+            )
+        };
+        if read.is_ok() {
+            buf.truncate(len as usize);
+            return Some(String::from_utf16_lossy(&buf));
+        }
+    }
+    None
 }
 
 /// The command line the process was started with.
@@ -111,9 +117,15 @@ pub fn file_description(path: &str) -> Option<String> {
     ));
     let (ptr, chars) = ver_query(&block, &key)?;
     let text = utf16_at_pointer(&block, base, ptr, chars as usize * 2)?;
-    let text = text.trim_end_matches('\0').trim().to_string();
+    let text = text.trim_end_matches('\0').trim();
+    // A label, not a document: an exe can put any amount of text here, and the name is
+    // drawn and searched every second.
+    let text: String = text.chars().take(MAX_LABEL).collect();
     (!text.is_empty()).then_some(text)
 }
+
+/// The longest app name Seismo keeps from an exe's version information, in characters.
+const MAX_LABEL: usize = 120;
 
 /// Looks up a value in a version-information block. Returns a pointer into the block and
 /// the value's length (bytes for binary values, characters for text).

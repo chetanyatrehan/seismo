@@ -333,6 +333,10 @@ fn term_score(term: &str, text: &str) -> Option<i32> {
 /// of "slow", not the one in "is". `None` if the letters are not all there.
 fn letters_in_order(term: &[char], text: &[char]) -> Option<i32> {
     const NONE: i32 = i32::MIN / 4;
+    // The work grows with the term times the text squared; titles are short, and letters
+    // far into a long one are not worth finding.
+    let text = &text[..text.len().min(160)];
+    let term = &term[..term.len().min(64)];
     if term.is_empty() || term.len() > text.len() {
         return None;
     }

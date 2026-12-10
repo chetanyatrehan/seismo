@@ -77,6 +77,9 @@ pub struct Context<'a> {
     pub windows_dir: &'a str,
     /// Installed memory in bytes, to shade memory use.
     pub total_memory: u64,
+    /// Whether the current user can open a process to end it; asked only for Windows names
+    /// whose path is unknown.
+    pub user_can_end: fn(u32) -> bool,
 }
 
 pub fn heat(value: f64, full: f64) -> f32 {
@@ -92,7 +95,8 @@ fn is_blocked(m: &Member, ctx: &Context<'_>) -> bool {
         pid: m.key.pid,
         name: &m.name,
         exe_path: m.path.as_deref(),
-        is_critical: None,
+        user_can_end: seismo_core::protect::needs_end_check(&m.name, m.path.as_deref())
+            .then(|| (ctx.user_can_end)(m.key.pid)),
         own_pid: ctx.own_pid,
         windows_dir: ctx.windows_dir,
     };
@@ -339,10 +343,15 @@ mod tests {
         }
     }
 
+    fn cannot_end(_: u32) -> bool {
+        false
+    }
+
     const CTX: Context<'static> = Context {
         own_pid: 1,
         windows_dir: r"C:\Windows",
         total_memory: 16 * 1024 * MB,
+        user_can_end: cannot_end,
     };
 
     #[test]

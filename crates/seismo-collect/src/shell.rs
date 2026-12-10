@@ -7,11 +7,25 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 
+/// A path that is safe to put inside quotes on Explorer's command line. A process's path
+/// comes from another program, and although Windows file systems do not allow a double
+/// quote in a name, a network or third-party file system might; a quote or a control
+/// character could then add arguments of its own, so such a path is refused.
+fn quotable(path: &str) -> std::io::Result<&str> {
+    if path.is_empty() || path.chars().any(|c| c == '"' || c.is_control()) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "the path contains characters Explorer cannot be given",
+        ));
+    }
+    Ok(path)
+}
+
 /// Opens File Explorer with the file selected.
 pub fn open_file_location(path: &str) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
+    let path = quotable(path)?;
     // Explorer needs the quotes inside the argument: /select,"C:\Program Files\app.exe".
-    // Windows paths cannot contain a double quote, so the path cannot break out of them.
     std::process::Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{path}\""))
         .spawn()
@@ -21,7 +35,8 @@ pub fn open_file_location(path: &str) -> std::io::Result<()> {
 /// Opens a file with the app Windows uses for its type, through File Explorer.
 pub fn open_file(path: &str) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
-    // Quoted for paths with spaces; Windows paths cannot contain a double quote.
+    let path = quotable(path)?;
+    // Quoted for paths with spaces.
     std::process::Command::new("explorer.exe")
         .raw_arg(format!("\"{path}\""))
         .spawn()
@@ -69,4 +84,17 @@ pub fn copy_text(text: &str) -> windows::core::Result<()> {
     // SAFETY: closes the clipboard opened above.
     let _ = unsafe { CloseClipboard() };
     result.map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_that_could_add_arguments_are_refused() {
+        assert!(quotable(r"C:\Program Files\App\app.exe").is_ok());
+        assert!(quotable(r#"C:\x\a" /e,"C:\evil.exe"#).is_err());
+        assert!(quotable("C:\\x\napp.exe").is_err());
+        assert!(quotable("").is_err());
+    }
 }

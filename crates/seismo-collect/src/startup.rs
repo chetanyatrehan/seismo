@@ -202,7 +202,9 @@ fn folder_entries(places: &Places, source: Source, folder: &std::path::Path) -> 
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|e| {
-            let file = e.file_name().into_string().ok()?;
+            // Windows runs a file whatever its name; one that is not valid text is shown
+            // with replacement characters rather than hidden.
+            let file = e.file_name().to_string_lossy().into_owned();
             if file.eq_ignore_ascii_case("desktop.ini") {
                 return None;
             }
