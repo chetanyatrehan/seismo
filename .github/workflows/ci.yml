@@ -32,6 +32,8 @@ jobs:
         run: |
           rustup toolchain install
           rustup show active-toolchain
+          # The standard library's copyright notices, for THIRD-PARTY-NOTICES.txt.
+          rustup component add rust-docs
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -54,11 +56,24 @@ jobs:
       - name: Release build
         run: cargo build --release --locked
 
-      - name: Binary size
+      # NSIS is downloaded once and checked against its SHA-256 by get-nsis.ps1.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools
+          key: nsis-3.12-${{ hashFiles('scripts/get-nsis.ps1') }}
+
+      # The installer and the zip, as a release would make them. Also fails when a new
+      # dependency has no license file for THIRD-PARTY-NOTICES.txt.
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1
+
+      - name: Sizes
         shell: pwsh
         run: |
-          $exe = Get-Item target/release/seismo.exe
-          "seismo.exe: $([math]::Round($exe.Length / 1KB, 1)) KB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          foreach ($f in (Get-Item target/release/seismo.exe), (Get-ChildItem dist -File | Where-Object Extension -in '.exe', '.zip')) {
+            "$($f.Name): $([math]::Round($f.Length / 1KB, 1)) KB" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
 
   supply-chain:
     name: Dependencies

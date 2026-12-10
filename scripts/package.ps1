@@ -74,7 +74,8 @@ Write-CrlfText (Join-Path $stage 'README.txt') $readme
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'third-party-notices.ps1 failed' }
 
 # 4. The portable zip: one folder, Seismo-<version>, with forward slashes in the entry
-#    names and every file dated at the last commit, so the same source gives the same zip.
+#    names and every file dated at the last commit (UTC), so the same source gives the same
+#    zip on any PC.
 $zip = Join-Path $OutDir "$name-x64-portable.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 $stamp = [DateTimeOffset]::Parse((git -C $root log -1 --format=%cI))
@@ -84,8 +85,9 @@ $archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.Zi
 try {
     foreach ($file in 'seismo.exe', 'README.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') {
         $path = Join-Path $stage $file
-        # The entry takes the file's date.
-        (Get-Item -LiteralPath $path).LastWriteTime = $stamp.LocalDateTime
+        # The entry takes the file's local date, and zip dates have no time zone: give the
+        # file the commit time in UTC as its local time, so every PC writes the same date.
+        (Get-Item -LiteralPath $path).LastWriteTime = [DateTime]::SpecifyKind($stamp.UtcDateTime, [DateTimeKind]::Local)
         [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $archive, $path, "$name/$file", [System.IO.Compression.CompressionLevel]::Optimal)
     }

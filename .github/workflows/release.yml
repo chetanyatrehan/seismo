@@ -1,0 +1,119 @@
+name: Release
+
+# Pushing a version tag (v1.2.3) builds the installer and the portable zip from that tag
+# and creates a DRAFT release with them. Nothing is published until the maintainer reviews
+# the draft and presses Publish on GitHub.
+#
+# Run it by hand (Actions, Release, Run workflow) to build the same files without a
+# release; they are kept as a workflow artifact for 7 days.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+# Read-only by default; only the last job may write, and only to create the draft.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    name: Build the installer and the zip
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # For the build provenance attestation (public repositories only).
+      id-token: write
+      attestations: write
+    steps:
+      # Actions are pinned to commit SHAs because tags can be moved to malicious code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          # The standard library's copyright notices, for THIRD-PARTY-NOTICES.txt.
+          rustup component add rust-docs
+
+      - name: Check that the tag matches the version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $toml = Get-Content Cargo.toml -Raw
+          if ($toml -notmatch '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"') { throw 'No version in Cargo.toml' }
+          if ("v$($Matches[1])" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $($Matches[1])" }
+
+      # No build cache here: a release is built from a clean checkout.
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build and package
+        shell: pwsh
+        run: ./scripts/package.ps1
+
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $toml = Get-Content Cargo.toml -Raw
+          $null = $toml -match '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"'
+          # A tag needs its CHANGELOG section; a test build by hand does not.
+          $allow = $env:GITHUB_REF -notlike 'refs/tags/v*'
+          ./scripts/release-notes.ps1 -Version $Matches[1] -Out dist/release-notes.md -AllowMissing:$allow
+          Get-Content dist/release-notes.md | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: Attest where the files were built
+        if: startsWith(github.ref, 'refs/tags/v') && !github.event.repository.private
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seismo-release
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Create the draft release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: seismo-release
+          path: dist
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$TAG" --draft --verify-tag \
+            --title "Seismo ${TAG#v}" \
+            --notes-file release-notes.md \
+            ./*.exe ./*.zip SHA256SUMS.txt
