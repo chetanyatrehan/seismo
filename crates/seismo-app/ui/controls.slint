@@ -192,25 +192,46 @@ export component Switch inherits Rectangle {
     }
 }
 
-// A row of options of which one is chosen, like "System | Light | Dark".
+// A row of options of which one is chosen, like "System | Light | Dark". Tab reaches it;
+// the arrow keys, Home and End choose; the border thickens while it has the focus.
 export component Choice inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
     in property <length> option-width: 72px;
+    // What is chosen, for screen readers, for example "Theme".
+    in property <string> label;
     callback chosen(int);
 
+    forward-focus: focus;
     height: 30px;
-    border-width: 1px;
-    border-color: Theme.rule-strong;
+    border-width: focus.has-focus ? 2px : 1px;
+    border-color: focus.has-focus ? Theme.ink : Theme.rule-strong;
     border-radius: 4px;
     clip: true;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.UpArrow) {
+                if (root.selected > 0) { root.chosen(root.selected - 1); }
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.DownArrow) {
+                if (root.selected < root.options.length - 1) { root.chosen(root.selected + 1); }
+                return accept;
+            }
+            if (event.text == Key.Home) { root.chosen(0); return accept; }
+            if (event.text == Key.End) { root.chosen(root.options.length - 1); return accept; }
+            reject
+        }
+    }
     HorizontalLayout {
         for option[i] in root.options: Rectangle {
             min-width: root.option-width;
             background: i == root.selected ? Theme.ink : touch.has-hover ? Theme.hover : transparent;
-            accessible-role: button;
+            accessible-role: tab;
             accessible-label: option;
-            accessible-checked: i == root.selected;
+            accessible-item-selected: i == root.selected;
             accessible-action-default => { root.chosen(i); }
             Text {
                 text: option;
@@ -218,7 +239,12 @@ export component Choice inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
-            touch := TouchArea { clicked => { root.chosen(i); } }
+            touch := TouchArea {
+                clicked => {
+                    focus.focus();
+                    root.chosen(i);
+                }
+            }
         }
     }
 }

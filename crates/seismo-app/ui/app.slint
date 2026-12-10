@@ -608,6 +608,7 @@ export component MainWindow inherits Window {
                                     Text { text: "Light is the paper look, dark the graphite look. System follows the Windows app theme."; color: Theme.ink-2; wrap: word-wrap; }
                                 }
                                 Choice {
+                                    label: "Theme";
                                     options: ["System", "Light", "Dark"];
                                     selected: root.theme-choice == "light" ? 1 : root.theme-choice == "dark" ? 2 : 0;
                                     chosen(i) => {
@@ -652,6 +653,7 @@ export component MainWindow inherits Window {
                                     Text { text: "The last hour keeps every second; older history keeps one summary per minute. A shorter choice deletes the older history at once."; color: Theme.ink-2; wrap: word-wrap; }
                                 }
                                 Choice {
+                                    label: "Keep history for";
                                     options: ["24 hours", "3 days", "7 days"];
                                     selected: root.retention-index;
                                     chosen(i) => {

@@ -280,12 +280,14 @@ export component AlertsPage inherits Rectangle {
                         enabled: root.alerts-on;
                         toggled(v) => { root.cpu = v; root.changed(); }
                         Choice {
+                            label: "CPU use of one app";
                             options: ["10%", "25%", "50%"];
                             option-width: 52px;
                             selected: root.cpu-percent;
                             chosen(i) => { root.cpu-percent = i; root.changed(); }
                         }
                         Choice {
+                            label: "For at least";
                             options: ["2 min", "5 min", "10 min"];
                             option-width: 60px;
                             selected: root.cpu-minutes;
@@ -300,6 +302,7 @@ export component AlertsPage inherits Rectangle {
                         enabled: root.alerts-on;
                         toggled(v) => { root.memory = v; root.changed(); }
                         Choice {
+                            label: "Memory in use";
                             options: ["85%", "90%", "95%"];
                             option-width: 52px;
                             selected: root.memory-percent;
