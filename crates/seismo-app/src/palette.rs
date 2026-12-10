@@ -333,6 +333,9 @@ fn term_score(term: &str, text: &str) -> Option<i32> {
 /// of "slow", not the one in "is". `None` if the letters are not all there.
 fn letters_in_order(term: &[char], text: &[char]) -> Option<i32> {
     const NONE: i32 = i32::MIN / 4;
+    if term.is_empty() || term.len() > text.len() {
+        return None;
+    }
     let letter = |j: usize| 10 + if is_word_start(text, j) { 15 } else { 0 };
     // best[j]: the best score with the letters so far matched, the last one at `j`.
     let mut best: Vec<i32> = (0..text.len())
@@ -366,6 +369,10 @@ fn letters_in_order(term: &[char], text: &[char]) -> Option<i32> {
             }
         }
         best = next;
+        // No way to go on: the rest of the term cannot match.
+        if best.iter().all(|&s| s == NONE) {
+            return None;
+        }
     }
     best.into_iter().filter(|&s| s > NONE).max()
 }
@@ -620,6 +627,15 @@ mod tests {
             cmds.iter()
                 .all(|c| !c.title.contains("Seismo") || c.group != Group::App)
         );
+    }
+
+    #[test]
+    fn long_queries_end_early() {
+        let long: String = "q".repeat(5_000);
+        let started = std::time::Instant::now();
+        assert_eq!(term_score(&long, "why is my pc slow?"), None);
+        assert_eq!(term_score("zq", "abcdefghijklmnopqrstuvwxy z"), None);
+        assert!(started.elapsed() < std::time::Duration::from_millis(50));
     }
 
     #[test]

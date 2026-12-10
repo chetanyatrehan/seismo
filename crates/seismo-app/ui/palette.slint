@@ -53,7 +53,11 @@ export component CommandPalette inherits Rectangle {
     background: Theme.scrim;
 
     // A click outside the panel closes the palette.
-    TouchArea { clicked => { root.close(); } }
+    // The wheel does not scroll the page behind.
+    TouchArea {
+        clicked => { root.close(); }
+        scroll-event(e) => { accept }
+    }
 
     panel := Rectangle {
         x: (parent.width - self.width) / 2;
@@ -68,7 +72,9 @@ export component CommandPalette inherits Rectangle {
         drop-shadow-color: Theme.shadow;
         clip: true;
         // Clicks on the panel stay on the panel.
-        TouchArea { }
+        TouchArea {
+            scroll-event(e) => { accept }
+        }
 
         layout := VerticalLayout {
             HorizontalLayout {
@@ -81,6 +87,11 @@ export component CommandPalette inherits Rectangle {
                     horizontal-stretch: 1;
                     keys := FocusScope {
                         capture-key-pressed(event) => {
+                            // Ctrl+K again closes the palette.
+                            if (event.modifiers.control && !event.modifiers.alt && (event.text == "k" || event.text == "K")) {
+                                root.close();
+                                return accept;
+                            }
                             if (event.text == Key.UpArrow) { root.step(-1); return accept; }
                             if (event.text == Key.DownArrow) { root.step(1); return accept; }
                             if (event.text == Key.PageUp) { root.step(-root.visible-rows); return accept; }

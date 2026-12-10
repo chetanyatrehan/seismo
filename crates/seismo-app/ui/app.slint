@@ -218,6 +218,9 @@ export component MainWindow inherits Window {
     changed palette-visible => {
         if (self.palette-visible) {
             palette.open();
+        } else if (self.dialog-visible) {
+            // A palette command opened a confirmation: it keeps the focus.
+            dialog.focus-cancel();
         } else {
             keys.focus();
         }
@@ -302,17 +305,18 @@ export component MainWindow inherits Window {
             reject
         }
         key-pressed(event) => {
-            if (event.text == "/" && !filter.focused) {
-                root.page = Page.live;
-                filter.focus-input();
-                return accept;
-            }
+            // While a confirmation is open, only Esc (cancel) works here.
             if (root.dialog-visible) {
                 if (event.text == Key.Escape) {
                     root.cancel-end();
                     return accept;
                 }
                 return reject;
+            }
+            if (event.text == "/" && !filter.focused) {
+                root.page = Page.live;
+                filter.focus-input();
+                return accept;
             }
             // Off the live view, only the page keys work.
             if (root.page != Page.live) {

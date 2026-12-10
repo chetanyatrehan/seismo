@@ -383,17 +383,24 @@ impl State {
             }),
             Action::ShowApp(id) => self.show_in_live(ui, &id),
             Action::EndApp(id) => {
+                if !self.all_groups.iter().any(|g| g.id == id) {
+                    self.note(ui, "That app is no longer running.".to_string());
+                    return;
+                }
                 self.show_in_live(ui, &id);
                 self.request_end(ui, false);
             }
+            // Filled at once: when Rewind is already shown, changing to it changes nothing.
             Action::RewindSpan(n) => {
                 self.rewind.choose_span(n);
                 self.rewind.go_live();
                 ui.set_page(Page::Rewind);
+                self.update_ui(ui);
             }
             Action::RewindEvent(start, metric) => {
                 self.rewind.show_event(start, metric);
                 ui.set_page(Page::Rewind);
+                self.update_ui(ui);
             }
             Action::ToggleTheme => {
                 let theme = if ui.global::<Theme>().get_dark() {
@@ -425,6 +432,8 @@ impl State {
             Action::RefreshStartup => {
                 self.startup.refresh();
                 ui.set_page(Page::Startup);
+                self.startup.opened();
+                self.update_ui(ui);
             }
             Action::DeleteHistory => self.request_clear_history(ui),
             Action::Quit => {
