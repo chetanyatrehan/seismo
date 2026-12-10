@@ -142,6 +142,8 @@ export component CommandPalette inherits Rectangle {
                     for item[i] in root.items: Rectangle {
                         height: root.row-height;
                         background: i == root.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+                        border-width: Theme.contrast && (i == root.selected || touch.has-hover) ? 2px : 0px;
+                        border-color: i == root.selected ? Theme.red : Theme.ink;
                         accessible-role: list-item;
                         accessible-label: item.group + ": " + item.title + (item.hint == "" ? "" : ", " + item.hint);
                         accessible-item-selected: i == root.selected;

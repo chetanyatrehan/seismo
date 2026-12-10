@@ -305,6 +305,7 @@ impl WhyPage {
                 label: c.label.into(),
                 value: c.value.clone().into(),
                 ok: c.ok,
+                pending: c.pending,
             })
             .collect();
         if rows.len() != self.checks.row_count() {

@@ -12,6 +12,8 @@ component NavItem inherits Rectangle {
     height: 34px;
     border-radius: 4px;
     background: active ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    border-width: Theme.contrast && (active || touch.has-hover) ? 2px : 0px;
+    border-color: active ? Theme.red : Theme.ink;
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { root.clicked(); }
@@ -31,6 +33,7 @@ component NavItem inherits Rectangle {
         padding-right: 10px;
         spacing: 10px;
         Image {
+            accessible-role: none;
             source: root.icon;
             width: 18px;
             colorize: root.active ? Theme.ink : Theme.ink-2;

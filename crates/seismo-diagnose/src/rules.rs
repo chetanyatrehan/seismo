@@ -54,6 +54,8 @@ pub struct Check {
     pub label: &'static str,
     pub value: String,
     pub ok: bool,
+    /// Not enough samples yet to say: shown without a mark.
+    pub pending: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -239,6 +241,7 @@ fn cpu_busy(w: &Window, r: &mut Report) {
         label: "CPU",
         value: format!("{cpu:.0}% over the last 30 seconds"),
         ok: cpu < CPU_BUSY,
+        pending: false,
     });
     if cpu < CPU_BUSY {
         return;
@@ -277,6 +280,7 @@ fn app_cpu(w: &Window, r: &mut Report) {
             .first()
             .map_or("none".into(), |a| format!("{} {:.0}%", a.title, a.cpu)),
         ok: apps.first().is_none_or(|a| a.cpu < APP_CPU),
+        pending: false,
     });
     for a in apps.iter().filter(|a| a.cpu >= APP_CPU) {
         // Windows' own work is explained by its own rule.
@@ -311,6 +315,7 @@ fn memory(latest: &Sample, r: &mut Report) {
             size(latest.memory_total)
         ),
         ok: mem < MEMORY_FULL && commit < COMMIT_FULL,
+        pending: false,
     });
     let mut top: Vec<&AppUse> = latest.apps.iter().collect();
     top.sort_by_key(|a| std::cmp::Reverse(a.memory));
@@ -407,6 +412,7 @@ fn cpu_slowed(w: &Window, latest: &Sample, r: &mut Report) {
             label: "CPU speed",
             value: format!("not available · {power}"),
             ok: true,
+            pending: false,
         });
         return;
     }
@@ -417,6 +423,7 @@ fn cpu_slowed(w: &Window, latest: &Sample, r: &mut Report) {
         label: "CPU speed",
         value: format!("{speed:.0}% of its normal speed · {power}"),
         ok: !slowed,
+        pending: false,
     });
     if !slowed {
         return;
@@ -467,6 +474,7 @@ fn gpu_busy(w: &Window, r: &mut Report) {
         label: "GPU",
         value: format!("{gpu:.0}% over the last minute"),
         ok: gpu < GPU_BUSY,
+        pending: false,
     });
     if gpu < GPU_BUSY {
         return;
@@ -522,6 +530,7 @@ fn windows_busy(w: &Window, r: &mut Report) {
                 .join(" · ")
         },
         ok: busy.is_empty(),
+        pending: false,
     });
     for (kind, cpu, refs) in busy {
         let (what, detail) = kind.what();
@@ -544,6 +553,7 @@ fn just_started(latest: &Sample, r: &mut Report) {
         label: "Since Windows last restarted",
         value: uptime_words(latest.uptime),
         ok: latest.uptime >= JUST_STARTED,
+        pending: false,
     });
     if latest.uptime >= JUST_STARTED {
         return;
@@ -567,6 +577,7 @@ fn collecting(label: &'static str) -> Check {
         label,
         value: "collecting samples…".into(),
         ok: true,
+        pending: true,
     }
 }
 
@@ -636,7 +647,11 @@ mod tests {
     fn early_on_the_long_rules_are_still_collecting() {
         let r = report(&window(20, |_| {}));
         assert!(r.findings.is_empty());
-        assert!(r.checks.iter().any(|c| c.value == "collecting samples…"));
+        assert!(
+            r.checks
+                .iter()
+                .any(|c| c.value == "collecting samples…" && c.pending)
+        );
         assert!(report(&Window::default()).checks.is_empty());
     }
 

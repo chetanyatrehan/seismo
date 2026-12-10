@@ -23,6 +23,8 @@ export struct CheckData {
     label: string,
     value: string,
     ok: bool,
+    // Not enough samples yet: no mark.
+    pending: bool,
 }
 
 // A spike Rewind recorded.
@@ -149,20 +151,26 @@ export component WhyPage inherits Rectangle {
                 VerticalLayout {
                     padding-top: 4px;
                     padding-bottom: 4px;
-                    for c in root.checks: HorizontalLayout {
+                    // One line for a screen reader: "CPU: 16% over the last 30 seconds, fine".
+                    for c in root.checks: Rectangle {
                         height: 28px;
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 10px;
-                        Text {
-                            width: 14px;
-                            text: c.ok ? "✓" : "!";
-                            color: c.ok ? Theme.gpu : Theme.red;
-                            font-weight: 700;
-                            vertical-alignment: center;
+                        accessible-role: text;
+                        accessible-label: c.label + ": " + c.value + (c.pending ? "" : c.ok ? ", fine" : ", a problem");
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 10px;
+                            Text {
+                                width: 14px;
+                                text: c.pending ? "·" : c.ok ? "✓" : "!";
+                                color: c.pending ? Theme.ink-3 : c.ok ? Theme.gpu : Theme.red;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                            Text { width: 210px; text: c.label; color: Theme.ink; vertical-alignment: center; accessible-role: none; }
+                            Num { text: c.value; font-size: 12.5px; color: Theme.ink-2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
                         }
-                        Text { width: 210px; text: c.label; color: Theme.ink; vertical-alignment: center; }
-                        Num { text: c.value; font-size: 12.5px; color: Theme.ink-2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                     }
                 }
             }

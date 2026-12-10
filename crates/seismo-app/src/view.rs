@@ -151,12 +151,13 @@ fn push_group(
         icon_path: g.members.iter().find_map(|m| m.path.clone()),
         service: g.image_name.eq_ignore_ascii_case("svchost.exe"),
         summary: format!(
-            "{}, {} {}, CPU {}, memory {}{}",
+            "{}, {} {}, CPU {}, memory {}, GPU {}{}",
             g.title,
             procs,
             if procs == 1 { "process" } else { "processes" },
             format::percent(g.cpu_percent),
             format::memory(g.memory),
+            format::percent(g.gpu_percent),
             if protected { ", protected" } else { "" }
         ),
     });
@@ -184,11 +185,12 @@ fn push_group(
             icon_path: m.path.clone(),
             service: m.name.eq_ignore_ascii_case("svchost.exe"),
             summary: format!(
-                "Process {}, ID {}, CPU {}, memory {}",
+                "Process {}, ID {}, CPU {}, memory {}, GPU {}",
                 m.name,
                 m.key.pid,
                 format::percent(m.cpu_percent),
-                format::memory(m.memory)
+                format::memory(m.memory),
+                format::percent(m.gpu_percent)
             ),
         });
     }

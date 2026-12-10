@@ -100,6 +100,7 @@ component HeaderCell inherits Rectangle {
             alignment: root.right ? LayoutAlignment.end : LayoutAlignment.start;
             spacing: 4px;
             Image {
+                accessible-role: none;
                 visible: root.sorted;
                 source: @image-url("icons/chevron-down.svg");
                 width: 10px;
@@ -179,6 +180,8 @@ component RowView inherits Rectangle {
 
     height: root.data.child ? 26px : 30px;
     background: root.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    border-width: Theme.contrast && (root.selected || touch.has-hover) ? 2px : 0px;
+    border-color: root.selected ? Theme.red : Theme.ink;
     accessible-role: list-item;
     accessible-label: root.data.summary;
     accessible-item-selected: root.selected;
@@ -240,6 +243,7 @@ component RowView inherits Rectangle {
                 width: 14px;
                 visible: !root.data.child;
                 Image {
+                    accessible-role: none;
                     visible: root.data.expandable;
                     source: root.data.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg");
                     width: 14px;
@@ -251,6 +255,7 @@ component RowView inherits Rectangle {
             Rectangle {
                 width: 16px;
                 Image {
+                    accessible-role: none;
                     visible: root.data.has-icon;
                     source: root.data.icon;
                     width: 16px;
@@ -258,6 +263,7 @@ component RowView inherits Rectangle {
                     image-rendering: smooth;
                 }
                 Image {
+                    accessible-role: none;
                     visible: !root.data.has-icon;
                     source: root.data.service ? @image-url("icons/settings.svg") : @image-url("icons/browser.svg");
                     width: 16px;

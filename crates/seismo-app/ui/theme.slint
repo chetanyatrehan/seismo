@@ -8,39 +8,50 @@ import { Palette } from "std-widgets.slint";
 // switch in the rail changes it. Text keeps a contrast of 4.5:1 or more on its background.
 export global Theme {
     in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    // High contrast: while it is on in Windows, every colour comes from the contrast theme
+    // the user chose, set from Rust. Selections are drawn as a highlight border, so text
+    // keeps its own colour; heat colours and hover fills are left out.
+    in-out property <bool> contrast: false;
+    in-out property <color> hc-window: #000000;
+    in-out property <color> hc-text: #ffffff;
+    in-out property <color> hc-gray: #3ff23f;
+    in-out property <color> hc-highlight: #1aebff;
+    in-out property <color> hc-highlight-text: #000000;
+    // Off when "Animation effects" is off in Windows' accessibility settings.
+    in-out property <bool> motion: true;
 
     // Window background and raised panels.
-    out property <color> paper: dark ? #1c1f22 : #e9e6df;
-    out property <color> sheet: dark ? #24282c : #f1efe9;
+    out property <color> paper: contrast ? hc-window : dark ? #1c1f22 : #e9e6df;
+    out property <color> sheet: contrast ? hc-window : dark ? #24282c : #f1efe9;
     // Text: primary, secondary, tertiary.
-    out property <color> ink: dark ? #e7eaec : #24231f;
-    out property <color> ink-2: dark ? #a9b1b8 : #57544c;
-    out property <color> ink-3: dark ? #8f989f : #68645c;
+    out property <color> ink: contrast ? hc-text : dark ? #e7eaec : #24231f;
+    out property <color> ink-2: contrast ? hc-text : dark ? #a9b1b8 : #57544c;
+    out property <color> ink-3: contrast ? hc-text : dark ? #8f989f : #68645c;
     // Ruled lines: fine grid, normal, and borders.
-    out property <color> rule-fine: dark ? #2c3135 : #dedad2;
-    out property <color> rule: dark ? #363c41 : #d0cbc1;
-    out property <color> rule-strong: dark ? #4c545a : #b3ac9f;
+    out property <color> rule-fine: contrast ? hc-gray : dark ? #2c3135 : #dedad2;
+    out property <color> rule: contrast ? hc-gray : dark ? #363c41 : #d0cbc1;
+    out property <color> rule-strong: contrast ? hc-text : dark ? #4c545a : #b3ac9f;
     // The red ink: danger, the live pen, the selection mark.
-    out property <color> red: dark ? #ff6b7c : #b0172d;
-    out property <color> red-pressed: dark ? #e85566 : #8f1023;
-    out property <color> on-red: dark ? #1c1f22 : #f1efe9;
+    out property <color> red: contrast ? hc-highlight : dark ? #ff6b7c : #b0172d;
+    out property <color> red-pressed: contrast ? hc-highlight : dark ? #e85566 : #8f1023;
+    out property <color> on-red: contrast ? hc-highlight-text : dark ? #1c1f22 : #f1efe9;
     // One colour per measurement, for traces, fills and totals: CPU blue, memory violet,
     // GPU teal.
-    out property <color> cpu: dark ? #58a6ff : #1f6feb;
-    out property <color> memory: dark ? #bc8cff : #8250df;
-    out property <color> gpu: dark ? #39c5cf : #0e7c86;
+    out property <color> cpu: contrast ? hc-text : dark ? #58a6ff : #1f6feb;
+    out property <color> memory: contrast ? hc-text : dark ? #bc8cff : #8250df;
+    out property <color> gpu: contrast ? hc-text : dark ? #39c5cf : #0e7c86;
     // Interaction.
-    out property <color> hover: dark ? #ffffff0c : #24231f0b;
-    out property <color> selection: dark ? #34404d : #dcd5c4;
-    out property <color> text-selection: dark ? #58a6ff55 : #1f6feb33;
-    out property <color> scrim: dark ? #00000080 : #24231f40;
-    out property <color> shadow: dark ? #00000080 : #24231f30;
+    out property <color> hover: contrast ? transparent : dark ? #ffffff0c : #24231f0b;
+    out property <color> selection: contrast ? transparent : dark ? #34404d : #dcd5c4;
+    out property <color> text-selection: contrast ? hc-highlight : dark ? #58a6ff55 : #1f6feb33;
+    out property <color> scrim: contrast ? #00000080 : dark ? #00000080 : #24231f40;
+    out property <color> shadow: contrast ? transparent : dark ? #00000080 : #24231f30;
 
     // The heat scale: idle, light, medium and heavy load.
-    out property <color> heat-base: dark ? #26292a : #ece4cc;
-    out property <color> heat-low: dark ? #3a331d : #f3e2a6;
-    out property <color> heat-mid: dark ? #6a5220 : #f4c95a;
-    out property <color> heat-high: dark ? #8e4a1c : #ef8f3c;
+    out property <color> heat-base: contrast ? hc-window : dark ? #26292a : #ece4cc;
+    out property <color> heat-low: contrast ? hc-window : dark ? #3a331d : #f3e2a6;
+    out property <color> heat-mid: contrast ? hc-window : dark ? #6a5220 : #f4c95a;
+    out property <color> heat-high: contrast ? hc-window : dark ? #8e4a1c : #ef8f3c;
 
     // 0 to 1 becomes the heat colour behind a number, like Task Manager's columns.
     public pure function heat(load: float) -> color {

@@ -115,6 +115,10 @@ struct State {
     started: Instant,
     /// The last notification was an alert, so clicking it opens "Why is my PC slow?".
     last_note_was_alert: bool,
+    /// Windows' high contrast and animation settings, and its app theme, as last applied;
+    /// checked every second so a change shows at once.
+    windows_look: seismo_collect::system::Accessibility,
+    windows_dark: Option<bool>,
     /// The command palette's commands while it is open, and the ones listed.
     palette: Vec<palette::Command>,
     palette_shown: Vec<usize>,
@@ -160,6 +164,8 @@ impl State {
             background,
             started: Instant::now(),
             last_note_was_alert: false,
+            windows_look: windows_accessibility(),
+            windows_dark: seismo_collect::system::apps_use_dark_theme(),
             palette: Vec::new(),
             palette_shown: Vec::new(),
             palette_items: Rc::new(VecModel::default()),
@@ -458,6 +464,18 @@ impl State {
     }
 
     /// One second: sample, label, record, and update what is on screen.
+    /// Follows changes to Windows' high contrast, animation and app theme settings.
+    fn follow_windows(&mut self, ui: &MainWindow) {
+        let look = windows_accessibility();
+        let dark = seismo_collect::system::apps_use_dark_theme();
+        let theme_changed = dark != self.windows_dark && ui.get_theme_choice() == "system";
+        if look != self.windows_look || theme_changed {
+            self.windows_look = look;
+            self.windows_dark = dark;
+            apply_theme(ui, theme_choice(ui));
+        }
+    }
+
     fn tick(&mut self, ui: &MainWindow) {
         self.sample();
         if let Some(snapshot) = self.current.clone() {
@@ -466,6 +484,7 @@ impl State {
         self.regroup();
         self.record();
         self.diagnose(ui);
+        self.follow_windows(ui);
         // If the icon could not be added (the taskbar was not ready at sign-in), try again.
         self.update_tray();
         self.update_ui(ui);
@@ -1131,11 +1150,69 @@ fn sort_of(column: Column) -> SortBy {
 }
 
 /// Shows the chosen look. "System" asks Windows whether apps should be dark.
+/// Windows' high contrast and animation settings. SEISMO_CONTRAST=dark or light pretends
+/// high contrast is on, with the colours of Windows 11's Aquatic or Desert theme, for
+/// screenshots without changing Windows' settings.
+fn windows_accessibility() -> seismo_collect::system::Accessibility {
+    use seismo_collect::system::SystemColors;
+    let mut a = seismo_collect::system::accessibility();
+    let colors = match std::env::var("SEISMO_CONTRAST").as_deref() {
+        Ok("dark") => Some(SystemColors {
+            window: [0x20, 0x20, 0x20],
+            window_text: [0xff, 0xff, 0xff],
+            gray_text: [0xa6, 0xa6, 0xa6],
+            highlight: [0x8e, 0xe3, 0xf0],
+            highlight_text: [0x26, 0x3b, 0x50],
+        }),
+        Ok("light") => Some(SystemColors {
+            window: [0xff, 0xfa, 0xef],
+            window_text: [0x3d, 0x3d, 0x3d],
+            gray_text: [0x67, 0x67, 0x67],
+            highlight: [0x90, 0x39, 0x09],
+            highlight_text: [0xff, 0xf5, 0xe3],
+        }),
+        _ => None,
+    };
+    if let Some(colors) = colors {
+        a.high_contrast = true;
+        a.colors = colors;
+    }
+    a
+}
+
+/// The theme chosen in Settings, as the window shows it.
+fn theme_choice(ui: &MainWindow) -> ThemeChoice {
+    match ui.get_theme_choice().as_str() {
+        "light" => ThemeChoice::Light,
+        "dark" => ThemeChoice::Dark,
+        _ => ThemeChoice::System,
+    }
+}
+
+/// Applies the chosen look, and Windows' accessibility settings over it: with high contrast
+/// on, every colour comes from the contrast theme, and the standard widgets follow its
+/// background; with animation effects off, nothing moves.
 fn apply_theme(ui: &MainWindow, choice: ThemeChoice) {
-    let dark = match choice {
-        ThemeChoice::Light => false,
-        ThemeChoice::Dark => true,
-        ThemeChoice::System => seismo_collect::system::apps_use_dark_theme().unwrap_or(false),
+    let a = windows_accessibility();
+    let theme = ui.global::<Theme>();
+    let color = |c: [u8; 3]| slint::Color::from_rgb_u8(c[0], c[1], c[2]);
+    theme.set_hc_window(color(a.colors.window));
+    theme.set_hc_text(color(a.colors.window_text));
+    theme.set_hc_gray(color(a.colors.gray_text));
+    theme.set_hc_highlight(color(a.colors.highlight));
+    theme.set_hc_highlight_text(color(a.colors.highlight_text));
+    theme.set_contrast(a.high_contrast);
+    theme.set_motion(a.animations);
+    let dark = if a.high_contrast {
+        // A dark contrast theme has a dark window colour.
+        let [r, g, b] = a.colors.window;
+        (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000 < 128
+    } else {
+        match choice {
+            ThemeChoice::Light => false,
+            ThemeChoice::Dark => true,
+            ThemeChoice::System => seismo_collect::system::apps_use_dark_theme().unwrap_or(false),
+        }
     };
     ui.invoke_set_look(dark);
     ui.set_theme_choice(
@@ -1192,8 +1269,33 @@ fn read_alert_settings(ui: &MainWindow, s: &mut Settings) {
 fn show_window(ui: &MainWindow, state: &Rc<RefCell<State>>) {
     let _ = ui.show();
     ui.window().set_minimized(false);
+    instance::fit_on_screen("Seismo");
     instance::bring_to_front("Seismo");
     state.borrow_mut().update_ui(ui);
+}
+
+/// Opens the window centred on the primary screen, at its preferred size or smaller so it
+/// fits above the taskbar at any display scale. Windows would otherwise place each new
+/// window lower than the last, partly under the taskbar on a small or scaled screen.
+fn place_first_window(ui: &MainWindow) {
+    let Some((work, mut scale)) = instance::primary_work_area() else {
+        return;
+    };
+    // Slint uses this scale instead of the monitor's when it is set (for testing).
+    if let Some(s) = std::env::var("SLINT_SCALE_FACTOR")
+        .ok()
+        .and_then(|s| s.parse::<f32>().ok())
+        .filter(|s| *s > 0.0)
+    {
+        scale = s;
+    }
+    let want = (
+        ui.get_preferred_window_width(),
+        ui.get_preferred_window_height(),
+    );
+    let ((x, y), (w, h)) = instance::first_placement(work, scale, want);
+    ui.window().set_position(slint::PhysicalPosition::new(x, y));
+    ui.window().set_size(slint::LogicalSize::new(w, h));
 }
 
 /// Keeps the "Start with Windows" entry pointing at this exe if the exe it named is gone
@@ -1452,11 +1554,7 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_settings_changed(move || {
         let Some(ui) = weak.upgrade() else { return };
         let mut s = st.borrow_mut();
-        let theme = match ui.get_theme_choice().as_str() {
-            "light" => ThemeChoice::Light,
-            "dark" => ThemeChoice::Dark,
-            _ => ThemeChoice::System,
-        };
+        let theme = theme_choice(&ui);
         apply_theme(&ui, theme);
         let hours = RETENTION_CHOICES
             .get(ui.get_retention_index().max(0) as usize)
@@ -1804,6 +1902,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // Started at sign-in: record without a window until the icon is clicked.
+    place_first_window(&ui);
     if !background {
         ui.show()?;
     }

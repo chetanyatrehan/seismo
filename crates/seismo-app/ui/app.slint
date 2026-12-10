@@ -47,7 +47,7 @@ component FilterBox inherits Rectangle {
         padding-left: 10px;
         padding-right: 8px;
         spacing: 8px;
-        Image { source: @image-url("icons/search.svg"); width: 15px; colorize: Theme.ink-2; vertical-alignment: center; }
+        Image { source: @image-url("icons/search.svg"); width: 15px; colorize: Theme.ink-2; vertical-alignment: center; accessible-role: none; }
         Rectangle {
             horizontal-stretch: 1;
             input := TextInput {
@@ -85,6 +85,9 @@ export component MainWindow inherits Window {
     title: "Seismo";
     preferred-width: 1120px;
     preferred-height: 680px;
+    // The same, for Rust to fit the first window on the screen.
+    out property <length> preferred-window-width: 1120px;
+    out property <length> preferred-window-height: 680px;
     // Fixed limits, so the window size never depends on the content. Otherwise a text that
     // changes length (a status message, a dialog) can change the limits, and Windows then
     // takes a maximized window out of its maximized state.

@@ -125,6 +125,86 @@ pub fn uptime_ms() -> u64 {
     unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }
 }
 
+/// Windows' accessibility settings that change how Seismo draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Accessibility {
+    /// High contrast is on: draw with `colors`.
+    pub high_contrast: bool,
+    /// "Animation effects" is on (Settings, Accessibility, Visual effects).
+    pub animations: bool,
+    /// The colours of the contrast theme (or the normal ones when it is off), as RGB.
+    pub colors: SystemColors,
+}
+
+/// Windows' system colours, as RGB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SystemColors {
+    pub window: [u8; 3],
+    pub window_text: [u8; 3],
+    pub gray_text: [u8; 3],
+    pub highlight: [u8; 3],
+    pub highlight_text: [u8; 3],
+}
+
+/// Reads the high contrast and animation settings. Cheap enough to call every second.
+pub fn accessibility() -> Accessibility {
+    use windows::Win32::Graphics::Gdi::{
+        COLOR_GRAYTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT,
+        GetSysColor, SYS_COLOR_INDEX,
+    };
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        SystemParametersInfoW,
+    };
+    let mut contrast = HIGHCONTRASTW {
+        cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: fills the HIGHCONTRASTW above, whose size is in cbSize and in the second
+    // argument; it lives until the call returns.
+    let high_contrast = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            contrast.cbSize,
+            Some((&mut contrast as *mut HIGHCONTRASTW).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    }
+    .is_ok()
+        && contrast.dwFlags.contains(HCF_HIGHCONTRASTON);
+    let mut animations = windows::core::BOOL(1);
+    // SAFETY: writes one BOOL into `animations`, a live local.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&mut animations as *mut windows::core::BOOL).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    let rgb = |index: SYS_COLOR_INDEX| {
+        // SAFETY: takes a plain colour index and returns its COLORREF (0x00BBGGRR).
+        let c = unsafe { GetSysColor(index) };
+        [
+            (c & 0xff) as u8,
+            ((c >> 8) & 0xff) as u8,
+            ((c >> 16) & 0xff) as u8,
+        ]
+    };
+    Accessibility {
+        high_contrast,
+        animations: read.is_err() || animations.as_bool(),
+        colors: SystemColors {
+            window: rgb(COLOR_WINDOW),
+            window_text: rgb(COLOR_WINDOWTEXT),
+            gray_text: rgb(COLOR_GRAYTEXT),
+            highlight: rgb(COLOR_HIGHLIGHT),
+            highlight_text: rgb(COLOR_HIGHLIGHTTEXT),
+        },
+    }
+}
+
 /// Whether Windows apps should use the dark theme, from the user's Personalization setting.
 /// `None` if the setting cannot be read.
 pub fn apps_use_dark_theme() -> Option<bool> {
