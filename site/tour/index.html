@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>html{background:#e9e6df}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tour: Seismo</title>
+  <meta name="description" content="The live view, Rewind, the startup timeline, plain answers to &quot;Why is my PC slow?&quot;, quiet alerts and the command palette.">
+  <meta name="theme-color" content="#e9e6df">
+  <meta property="og:title" content="Tour: Seismo">
+  <meta property="og:description" content="The live view, Rewind, the startup timeline, plain answers to &quot;Why is my PC slow?&quot;, quiet alerts and the command palette.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;600&family=Saira:wdth,wght@112..125,600..700&display=swap">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Seismo, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>SEISMO</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/tour/" aria-current="page"><small>CH.1</small>Tour</a>
+        <a href="/download/"><small>CH.2</small>Download</a>
+        <a href="/performance/"><small>CH.3</small>Performance</a>
+        <a href="/manual/"><small>CH.4</small>Manual</a>
+        <a class="gh" href="https://github.com/chetanyatrehan/seismo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+
+    <div class="wrap page-head">
+      <span class="eyebrow">CH.1 · Tour</span>
+      <h1>Six instruments, one recorder.</h1>
+      <p class="lead">Every drawing on this page uses made-up apps and numbers, laid out the way Seismo shows them.</p>
+    </div>
+
+    <section class="section" id="live">
+      <div class="wrap tour">
+        <div>
+          <span class="label">01 · Live view</span>
+          <h2>Apps, not process lists.</h2>
+          <p>All of a browser's processes are one row with a count, and each <code>svchost</code> says which services it runs. Apps, background processes and Windows processes sit in separate sections, like Task Manager, with real app icons.</p>
+          <ul class="ticks">
+            <li>CPU, memory and GPU for every app and for the whole PC, with heat colours behind busy numbers.</li>
+            <li>End task or end the whole process tree. Protected system processes cannot be ended by accident, and Seismo checks a process is still the same one first.</li>
+            <li>Right-click for priority, file location, copying the path or command line, and details.</li>
+            <li>Press <kbd>/</kbd> to filter by name, service or PID; <kbd>Del</kbd> ends the selected app after asking.</li>
+          </ul>
+        </div>
+        <figure class="figure marks"><div class="appwin" role="img" aria-label="The live view: apps grouped with their CPU, memory and GPU use; busy numbers have a warm background.">
+  <div class="appbar"><span>Seismo</span><span class="dots"><i></i><i></i><i></i></span></div>
+  <div class="appbody">
+    <div class="apprail"><b>Live</b><span>Rewind</span><span>Startup</span><span>Why slow?</span></div>
+    <table class="apptable" aria-hidden="true">
+      <thead><tr><th>Name</th><th>43%<small>CPU</small></th><th>61%<small>Memory</small></th><th>71%<small>GPU</small></th></tr></thead>
+      <tbody><tr class="sec"><td colspan="4">Apps (4)</td></tr><tr><td>Web browser (14)</td><td style="background:var(--heat-mid)">6.1%</td><td style="background:var(--heat-high)">1,240 MB</td><td style="background:var(--heat-mid)">12%</td></tr><tr><td>Video editor</td><td style="background:var(--heat-high)">38%</td><td style="background:var(--heat-high)">2,110 MB</td><td style="background:var(--heat-high)">64%</td></tr><tr><td>Code editor</td><td style="background:var(--heat-low)">1.2%</td><td style="background:var(--heat-mid)">610 MB</td><td style="background:transparent">0.0%</td></tr><tr><td>Seismo</td><td style="background:transparent">0.1%</td><td style="background:transparent">15 MB</td><td style="background:transparent">0.0%</td></tr><tr class="sec"><td colspan="4">Background processes (61)</td></tr><tr><td>Windows Update</td><td style="background:var(--heat-low)">3.2%</td><td style="background:var(--heat-low)">96 MB</td><td style="background:transparent">0.0%</td></tr><tr><td>Service Host: Windows Search</td><td style="background:transparent">0.4%</td><td style="background:transparent">44 MB</td><td style="background:transparent">0.0%</td></tr><tr><td>Cloud sync</td><td style="background:transparent">0.3%</td><td style="background:var(--heat-low)">120 MB</td><td style="background:transparent">0.0%</td></tr></tbody>
+    </table>
+  </div>
+</div><figcaption><b>FIG. 1</b><span>The live view while a video export runs</span></figcaption></figure>
+      </div>
+    </section>
+
+    <section class="section" id="rewind">
+      <div class="wrap tour">
+        <div>
+          <span class="label">02 · Rewind</span>
+          <h2>Go back to the moment it happened.</h2>
+          <p>Seismo records CPU, memory and GPU every second, with the busiest apps. Drag the playhead, or use the arrow keys, to see the PC as it was.</p>
+          <ul class="ticks">
+            <li>The last hour, 6 hours, 24 hours, 3 days or 7 days.</li>
+            <li>Spikes of 90% or more for 30 seconds become events with the app behind them; <kbd>[</kbd> and <kbd>]</kbd> jump between them.</li>
+            <li>It keeps recording from the notification area when the window is closed, and can start there with Windows.</li>
+            <li>The last hour keeps every second, older history a summary per minute: about 3 MB a day, never more than 64 MB.</li>
+          </ul>
+        </div>
+        <figure class="figure marks"><div class="sheet drum"><svg viewBox="0 0 760 300" role="img" aria-label="Rewind: CPU, memory and GPU over 6 hours, with a CPU spike at 14:02 marked as an event."><rect x="0" y="0" width="760" height="300" fill="#f1efe9"/><line x1="96" x2="96" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="96" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">10:00</text><line x1="150" x2="150" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="204" x2="204" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="204" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">11:00</text><line x1="258" x2="258" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="312" x2="312" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="312" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">12:00</text><line x1="366" x2="366" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="420" x2="420" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="420" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">13:00</text><line x1="474" x2="474" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="528" x2="528" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="528" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">14:00</text><line x1="582" x2="582" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="636" x2="636" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="636" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">15:00</text><line x1="690" x2="690" y1="20" y2="258" stroke="#e3dfd7" stroke-width="1"/><line x1="744" x2="744" y1="20" y2="258" stroke="#d0cbc1" stroke-width="1"/><text x="744" y="276" text-anchor="middle" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace">16:00</text><rect x="96" y="24" width="648" height="66" fill="none" stroke="#b3ac9f" stroke-width="1"/><text x="0" y="38" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace" letter-spacing="1">CPU</text><path d="M96.0 55.7L99.0 64.3L102.0 55.2L105.0 62.2L108.0 64.8L111.0 57.8L114.0 56.4L117.0 64.9L120.0 59.3L123.0 56.1L126.0 59.1L129.0 63.9L132.0 60.9L135.0 59.5L138.0 54.9L141.0 57.6L144.0 59.3L147.0 61.6L150.0 64.4L153.0 64.2L156.0 56.8L159.0 62.8L162.0 63.5L165.0 54.9L168.0 63.0L171.0 62.5L174.0 56.3L177.0 54.3L180.0 61.6L183.0 55.0L186.0 54.9L189.0 57.4L192.0 60.4L195.0 55.1L198.0 54.8L201.0 55.3L204.0 61.1L207.0 55.4L210.0 55.6L213.0 60.9L216.0 52.0L219.0 53.6L222.0 58.7L225.0 58.9L228.0 54.3L231.0 54.7L234.0 58.0L237.0 57.2L240.0 59.4L243.0 51.7L246.0 51.1L249.0 51.0L252.0 58.6L255.0 52.3L258.0 49.9L261.0 51.5L264.0 52.7L267.0 58.1L270.0 55.2L273.0 59.3L276.0 59.9L279.0 59.1L282.0 56.8L285.0 58.2L288.0 55.5L291.0 56.8L294.0 53.3L297.0 54.4L300.0 49.6L303.0 53.1L306.0 52.9L309.0 52.5L312.0 52.3L315.0 52.8L318.0 57.9L321.0 58.2L324.0 56.9L327.0 52.7L330.0 52.1L333.0 52.2L336.0 55.2L339.0 55.0L342.0 50.6L345.0 54.0L348.0 50.2L351.0 48.9L354.0 54.6L357.0 57.9L360.0 53.0L363.0 52.2L366.0 55.1L369.0 56.9L372.0 59.1L375.0 50.7L378.0 55.1L381.0 53.1L384.0 51.5L387.0 59.7L390.0 52.2L393.0 54.2L396.0 54.3L399.0 52.4L402.0 54.4L405.0 56.9L408.0 58.6L411.0 52.3L414.0 52.2L417.0 56.5L420.0 61.0L423.0 61.4L426.0 58.5L429.0 57.2L432.0 55.3L435.0 53.7L438.0 56.0L441.0 52.3L444.0 53.2L447.0 60.5L450.0 54.9L453.0 54.9L456.0 59.6L459.0 56.7L462.0 57.0L465.0 54.8L468.0 62.3L471.0 58.5L474.0 61.2L477.0 57.3L480.0 58.5L483.0 58.1L486.0 60.0L489.0 57.7L492.0 59.6L495.0 60.5L498.0 56.9L501.0 62.8L504.0 61.6L507.0 60.8L510.0 55.0L513.0 64.1L516.0 62.2L519.0 59.3L522.0 56.9L525.0 56.5L528.0 62.7L531.0 60.9L534.0 52.8L537.0 46.6L540.0 34.5L543.0 30.6L546.0 33.9L549.0 42.4L552.0 49.2L555.0 57.0L558.0 55.3L561.0 56.9L564.0 65.1L567.0 59.3L570.0 61.1L573.0 65.1L576.0 63.5L579.0 61.3L582.0 57.5L585.0 62.9L588.0 63.7L591.0 56.0L594.0 57.1L597.0 63.0L600.0 63.7L603.0 62.8L606.0 62.2L609.0 54.7L612.0 61.4L615.0 53.6L618.0 57.2L621.0 61.9L624.0 56.1L627.0 59.4L630.0 57.7L633.0 57.9L636.0 54.0L639.0 61.3L642.0 56.8L645.0 57.6L648.0 58.7L651.0 52.3L654.0 53.1L657.0 52.2L660.0 60.2L663.0 57.3L666.0 54.4L669.0 58.0L672.0 61.4L675.0 57.9L678.0 59.1L681.0 53.2L684.0 60.5L687.0 54.3L690.0 59.8L693.0 52.2L696.0 53.8L699.0 57.4L702.0 55.0L705.0 53.6L708.0 51.5L711.0 51.1L714.0 55.3L717.0 55.3L720.0 52.3L723.0 54.8L726.0 55.7L729.0 55.0L732.0 59.4L735.0 51.1L738.0 53.4L741.0 58.1L744.0 58.4" fill="none" stroke="#24231f" stroke-width="1.2" stroke-linejoin="round"/><text x="0" y="62" font-size="20" font-weight="700" fill="#24231f" font-family="Saira, Bahnschrift, sans-serif">98%</text><rect x="96" y="104" width="648" height="66" fill="none" stroke="#b3ac9f" stroke-width="1"/><text x="0" y="118" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace" letter-spacing="1">MEMORY</text><path d="M96.0 132.6L99.0 132.0L102.0 133.2L105.0 132.2L108.0 133.3L111.0 131.9L114.0 133.2L117.0 132.8L120.0 132.4L123.0 132.7L126.0 132.6L129.0 132.3L132.0 133.1L135.0 132.1L138.0 131.5L141.0 132.8L144.0 132.7L147.0 131.7L150.0 131.6L153.0 131.9L156.0 132.9L159.0 132.1L162.0 131.5L165.0 131.6L168.0 132.7L171.0 132.1L174.0 131.1L177.0 131.2L180.0 131.9L183.0 132.1L186.0 131.8L189.0 132.5L192.0 131.0L195.0 132.1L198.0 132.0L201.0 131.4L204.0 131.4L207.0 131.5L210.0 131.9L213.0 130.7L216.0 130.6L219.0 132.1L222.0 131.0L225.0 132.1L228.0 130.5L231.0 131.2L234.0 131.4L237.0 131.1L240.0 131.3L243.0 131.2L246.0 132.0L249.0 130.7L252.0 131.4L255.0 131.5L258.0 130.4L261.0 130.1L264.0 131.3L267.0 131.6L270.0 130.8L273.0 131.1L276.0 130.5L279.0 130.3L282.0 130.5L285.0 130.5L288.0 131.3L291.0 130.7L294.0 130.5L297.0 131.2L300.0 130.9L303.0 129.7L306.0 130.3L309.0 130.1L312.0 129.8L315.0 130.6L318.0 129.7L321.0 130.4L324.0 130.7L327.0 130.1L330.0 131.0L333.0 130.4L336.0 129.4L339.0 130.7L342.0 129.3L345.0 129.8L348.0 129.5L351.0 130.7L354.0 129.6L357.0 129.1L360.0 129.7L363.0 129.8L366.0 129.6L369.0 129.6L372.0 128.9L375.0 129.0L378.0 130.5L381.0 129.1L384.0 128.9L387.0 129.9L390.0 130.2L393.0 128.6L396.0 129.3L399.0 129.0L402.0 129.2L405.0 128.9L408.0 129.2L411.0 129.6L414.0 129.8L417.0 130.0L420.0 129.4L423.0 128.5L426.0 129.3L429.0 129.5L432.0 129.9L435.0 129.9L438.0 128.9L441.0 128.9L444.0 129.2L447.0 129.2L450.0 129.6L453.0 129.6L456.0 128.0L459.0 129.5L462.0 129.2L465.0 128.6L468.0 128.7L471.0 128.9L474.0 129.3L477.0 128.8L480.0 127.8L483.0 128.6L486.0 129.0L489.0 129.0L492.0 127.5L495.0 128.7L498.0 128.9L501.0 128.3L504.0 129.1L507.0 128.2L510.0 128.4L513.0 128.8L516.0 127.6L519.0 128.7L522.0 128.0L525.0 127.3L528.0 127.2L531.0 128.6L534.0 127.1L537.0 127.5L540.0 128.5L543.0 128.4L546.0 127.9L549.0 127.2L552.0 128.4L555.0 127.1L558.0 126.9L561.0 128.0L564.0 127.6L567.0 128.1L570.0 127.9L573.0 127.9L576.0 127.0L579.0 127.1L582.0 127.9L585.0 126.9L588.0 127.3L591.0 127.1L594.0 126.9L597.0 128.1L600.0 126.7L603.0 126.9L606.0 126.4L609.0 126.5L612.0 126.5L615.0 126.6L618.0 126.5L621.0 126.8L624.0 127.1L627.0 126.7L630.0 126.8L633.0 126.1L636.0 126.4L639.0 127.5L642.0 127.1L645.0 126.0L648.0 126.4L651.0 125.9L654.0 127.4L657.0 127.2L660.0 127.3L663.0 127.3L666.0 126.9L669.0 126.4L672.0 126.3L675.0 126.5L678.0 126.5L681.0 125.5L684.0 127.0L687.0 125.7L690.0 125.7L693.0 125.3L696.0 125.6L699.0 125.5L702.0 125.9L705.0 126.2L708.0 126.0L711.0 126.0L714.0 125.5L717.0 126.4L720.0 125.7L723.0 126.0L726.0 126.3L729.0 125.2L732.0 125.7L735.0 125.2L738.0 126.1L741.0 126.0L744.0 125.4" fill="none" stroke="#24231f" stroke-width="1.2" stroke-linejoin="round"/><text x="0" y="142" font-size="20" font-weight="700" fill="#24231f" font-family="Saira, Bahnschrift, sans-serif">71%</text><rect x="96" y="184" width="648" height="66" fill="none" stroke="#b3ac9f" stroke-width="1"/><text x="0" y="198" font-size="11" fill="#57544c" font-family="IBM Plex Mono, Consolas, monospace" letter-spacing="1">GPU</text><path d="M96.0 237.4L99.0 239.2L102.0 234.5L105.0 244.5L108.0 237.2L111.0 239.8L114.0 238.4L117.0 235.5L120.0 233.9L123.0 243.8L126.0 240.5L129.0 233.6L132.0 237.1L135.0 242.3L138.0 243.5L141.0 240.2L144.0 242.3L147.0 234.3L150.0 235.2L153.0 242.5L156.0 235.7L159.0 232.4L162.0 239.9L165.0 235.9L168.0 241.9L171.0 232.3L174.0 231.7L177.0 238.4L180.0 234.8L183.0 240.6L186.0 240.0L189.0 240.2L192.0 241.1L195.0 241.0L198.0 234.5L201.0 234.0L204.0 239.5L207.0 235.5L210.0 235.9L213.0 239.8L216.0 232.6L219.0 235.9L222.0 233.2L225.0 231.1L228.0 240.6L231.0 231.2L234.0 235.7L237.0 236.0L240.0 239.0L243.0 235.8L246.0 236.7L249.0 236.2L252.0 233.0L255.0 230.5L258.0 235.9L261.0 232.6L264.0 235.1L267.0 232.7L270.0 230.1L273.0 240.2L276.0 238.9L279.0 238.3L282.0 235.1L285.0 237.4L288.0 231.1L291.0 237.1L294.0 231.8L297.0 232.7L300.0 240.3L303.0 234.6L306.0 233.5L309.0 232.4L312.0 233.9L315.0 240.2L318.0 234.7L321.0 232.0L324.0 241.2L327.0 234.8L330.0 230.9L333.0 231.0L336.0 240.5L339.0 235.9L342.0 235.8L345.0 234.8L348.0 235.7L351.0 236.3L354.0 234.8L357.0 240.9L360.0 235.9L363.0 240.3L366.0 241.6L369.0 232.5L372.0 232.7L375.0 232.8L378.0 239.3L381.0 242.8L384.0 236.6L387.0 233.4L390.0 240.9L393.0 235.4L396.0 242.7L399.0 243.4L402.0 244.3L405.0 244.7L408.0 239.3L411.0 241.8L414.0 237.0L417.0 237.5L420.0 241.9L423.0 241.3L426.0 241.1L429.0 244.0L432.0 239.8L435.0 235.8L438.0 237.9L441.0 245.0L444.0 243.0L447.0 243.3L450.0 239.2L453.0 245.7L456.0 236.3L459.0 241.0L462.0 236.9L465.0 242.2L468.0 236.8L471.0 244.2L474.0 236.2L477.0 238.8L480.0 244.7L483.0 245.6L486.0 238.2L489.0 235.9L492.0 246.2L495.0 245.9L498.0 240.0L501.0 236.2L504.0 245.3L507.0 239.7L510.0 245.5L513.0 239.3L516.0 240.4L519.0 236.0L522.0 238.7L525.0 244.6L528.0 238.2L531.0 241.9L534.0 242.0L537.0 238.7L540.0 237.0L543.0 244.9L546.0 238.1L549.0 243.5L552.0 243.0L555.0 237.3L558.0 243.3L561.0 241.1L564.0 234.6L567.0 240.0L570.0 240.6L573.0 238.6L576.0 236.9L579.0 235.2L582.0 237.9L585.0 238.4L588.0 238.6L591.0 234.7L594.0 242.6L597.0 242.6L600.0 240.8L603.0 235.2L606.0 236.8L609.0 235.8L612.0 235.8L615.0 234.0L618.0 237.8L621.0 240.8L624.0 240.5L627.0 239.1L630.0 232.6L633.0 240.5L636.0 235.4L639.0 241.0L642.0 231.8L645.0 240.5L648.0 235.5L651.0 240.3L654.0 233.8L657.0 234.3L660.0 233.9L663.0 238.3L666.0 233.4L669.0 237.2L672.0 236.4L675.0 233.8L678.0 235.4L681.0 233.1L684.0 238.1L687.0 233.1L690.0 235.6L693.0 233.6L696.0 232.9L699.0 235.3L702.0 236.5L705.0 235.3L708.0 233.4L711.0 232.1L714.0 234.8L717.0 234.1L720.0 233.7L723.0 237.3L726.0 235.8L729.0 233.3L732.0 232.4L735.0 239.2L738.0 230.6L741.0 239.0L744.0 237.7" fill="none" stroke="#24231f" stroke-width="1.2" stroke-linejoin="round"/><text x="0" y="222" font-size="20" font-weight="700" fill="#24231f" font-family="Saira, Bahnschrift, sans-serif">18%</text><line x1="543.1199999999999" x2="543.1199999999999" y1="12" y2="262" stroke="#b0172d" stroke-width="1.6"/><polygon points="537.1199999999999,262 549.1199999999999,262 543.1199999999999,252" fill="#b0172d"/><text x="551.1199999999999" y="16" font-size="11" fill="#b0172d" font-family="IBM Plex Mono, Consolas, monospace">CPU 100% · 14:02</text></svg></div><figcaption><b>FIG. 2</b><span>Rewind at 14:02, the moment of a CPU spike</span></figcaption></figure>
+      </div>
+    </section>
+
+    <section class="section" id="startup">
+      <div class="wrap tour">
+        <div>
+          <span class="label">03 · Startup</span>
+          <h2>Every start of Windows, on a timeline.</h2>
+          <p>Seismo reads how long each start took from the Windows event log, without admin rights: firmware, Windows up to the sign-in screen, sign-in to the desktop, and every startup app.</p>
+          <ul class="ticks">
+            <li>Each start is compared with the usual time of starts of the same kind; a cold boot and a fast startup are not mixed.</li>
+            <li>The time you spend typing your PIN is shown but never counted.</li>
+            <li>Turn any startup entry off or on the way Task Manager does, or start it 60 seconds after sign-in. Every change can be undone.</li>
+          </ul>
+        </div>
+        <figure class="figure marks"><div class="startup" role="img" aria-label="The Startup page: firmware 4.1 seconds, Windows 18 seconds, sign-in 4.4 seconds, then each startup app on a timeline; a game launcher took 21 seconds.">
+  <div class="figs"><div><span>Boot</span><b>22 s</b></div><div><span>Sign-in to desktop</span><b>4.4 s</b></div><div><span>Startup apps</span><b>36 s</b></div><div><span>Compared with usual</span><b class="red">+12 s</b></div></div>
+  <div class="bars" aria-hidden="true"><div class="bar-row"><span>Firmware</span><div class="track"><i class="fw" style="left:0.00%;width:6.83%"></i><em class="" style="left:6.83%">4.1 s</em></div></div><div class="bar-row"><span>Windows</span><div class="track"><i class="win" style="left:6.83%;width:30.00%"></i><em class="" style="left:36.83%">18 s</em></div></div><div class="bar-row"><span>Sign-in</span><div class="track"><i class="sign" style="left:36.83%;width:7.33%"></i><em class="" style="left:44.17%">4.4 s</em></div></div><div class="bar-row"><span>Cloud sync</span><div class="track"><i class="app" style="left:51.67%;width:15.33%"></i><em class="" style="left:67.00%">9.2 s</em></div></div><div class="bar-row"><span>Chat app</span><div class="track"><i class="app" style="left:55.00%;width:10.00%"></i><em class="" style="left:65.00%">6 s</em></div></div><div class="bar-row"><span>Audio helper</span><div class="track"><i class="app" style="left:56.67%;width:4.83%"></i><em class="" style="left:61.50%">2.9 s</em></div></div><div class="bar-row"><span>Game launcher</span><div class="track"><i class="app slow" style="left:60.00%;width:35.00%"></i><em class="inside" style="left:95.00%">21 s</em></div></div><div class="bar-row"><span>Graphics settings</span><div class="track"><i class="app" style="left:65.00%;width:5.67%"></i><em class="" style="left:70.67%">3.4 s</em></div></div><div class="signin" style="left:calc(130px + (100% - 130px) * 0.442)"></div></div>
+</div><figcaption><b>FIG. 3</b><span>One start: a slow game launcher stands out</span></figcaption></figure>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap tour">
+        <div>
+          <span class="label">04 · Why is my PC slow?</span>
+          <h2>An answer in a sentence.</h2>
+          <p>Eight fixed rules read the last 10 minutes every second: the CPU busy and who uses it, one app holding the CPU, memory nearly full, browsers with many processes, a slowed CPU, a busy GPU, Windows' own work, and a fresh start.</p>
+          <ul class="ticks">
+            <li>Each answer names the apps involved, with a button to show them in the live view.</li>
+            <li>It lists what was checked, so "nothing is wrong" is an answer too.</li>
+            <li>No AI and no internet: the same numbers always give the same answer.</li>
+          </ul>
+        </div>
+        <figure class="figure marks">
+          <div class="report sheet" role="img" aria-label="An answer: Video editor has used 64% of the CPU for 6 minutes.">
+            <div class="finding"><span class="mark"></span><div><b>Video editor has used 64% of the CPU for 6 minutes.</b><p>It is exporting a video. Other apps get less CPU until it finishes.</p><span class="chip">Show Video editor</span></div></div>
+            <div class="checked"><span class="label">What Seismo checked</span>
+              <div><i>!</i><span>CPU</span><em>71% over the last 30 seconds</em></div>
+              <div><i>✓</i><span>Memory</span><em>58% in use</em></div>
+              <div><i>✓</i><span>CPU speed</span><em>100% of its normal speed · plugged in</em></div>
+              <div><i>✓</i><span>Windows background work</span><em>none</em></div>
+            </div>
+          </div>
+          <figcaption><b>FIG. 4</b><span>"Why is my PC slow?" during a video export</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="alerts">
+      <div class="wrap tour">
+        <div>
+          <span class="label">05 · Alerts</span>
+          <h2>Quiet unless it matters.</h2>
+          <p>Off by default. Turn them on and Seismo sends a Windows notification when an app uses a lot of CPU for a while, memory is nearly full, the GPU stays busy or the CPU is slowed down.</p>
+          <ul class="ticks">
+            <li>Choose the thresholds, for example 25% of the CPU for 5 minutes.</li>
+            <li>At most once every 30 minutes per cause, and silent during Do not disturb.</li>
+            <li>Clicking the notification opens the answer.</li>
+          </ul>
+        </div>
+        <figure class="figure marks">
+          <div class="desk" role="img" aria-label="A Windows notification from Seismo above the taskbar: Video editor has used a lot of CPU for 5 minutes.">
+            <div class="toast" aria-hidden="true">
+              <div class="toast-head"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>Seismo</span></div>
+              <b>Video editor has used a lot of CPU for 5 minutes.</b>
+              <p>Click to see why your PC is slow.</p>
+            </div>
+            <div class="taskbar" aria-hidden="true">21:35</div>
+          </div>
+          <figcaption><b>FIG. 5</b><span>An alert, as Windows shows it</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="palette">
+      <div class="wrap tour">
+        <div>
+          <span class="label">06 · Command palette</span>
+          <h2>Everything from the keyboard.</h2>
+          <p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> anywhere and type a few letters: go to a page, show or end an app, jump to a spike in Rewind, switch the look, or quit.</p>
+          <ul class="ticks">
+            <li>Letters in order are enough: "wsl" finds "Why is my PC slow?".</li>
+            <li>Nothing in the palette skips a confirmation the same action has elsewhere.</li>
+            <li>Contrast themes, display scales up to 200% and screen readers are supported. <a href="/manual/#accessibility">More in the manual</a>.</li>
+          </ul>
+        </div>
+        <figure class="figure marks">
+          <div class="palette sheet" role="img" aria-label="The command palette with rew typed: Rewind, Rewind the last hour, and the CPU spike at 14:02.">
+            <div class="pal-input"><span>⌕</span>rew<i></i></div>
+            <div class="pal-row on"><span>Go to</span><b>Rewind</b><em>2</em></div>
+            <div class="pal-row"><span>Rewind</span><b>Rewind: the last hour</b><em>1 h</em></div>
+            <div class="pal-row"><span>Rewind</span><b>Rewind: CPU 100% · Web browser, today 14:02</b><em></em></div>
+            <div class="pal-row"><span>Rewind</span><b>Rewind: the last 24 hours</b><em>24 h</em></div>
+            <div class="pal-foot"><span>↑ ↓ choose</span><span>Enter run</span><span>Esc close</span></div>
+          </div>
+          <figcaption><b>FIG. 6</b><span>Ctrl+K, then three letters</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="actions" style="margin:0"><a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-setup.exe">Download for Windows <small>0.1.0 · 5.2 MB</small></a><a class="btn" href="/manual/">Read the manual</a></div>
+      </div>
+    </section>
+
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="plate">
+        <div><span class="k">Station</span><span class="station">SEISMO</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
+        <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
+        <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/chetanyatrehan/seismo">Source</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/chetanyatrehan/seismo/issues">Report a problem</a>
+        <a href="https://slint.dev">Made with Slint</a>
+        <span>This site has no cookies and no analytics.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

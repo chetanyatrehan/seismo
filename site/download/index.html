@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>html{background:#e9e6df}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Seismo 0.1.0</title>
+  <meta name="description" content="Download Seismo 0.1.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
+  <meta name="theme-color" content="#e9e6df">
+  <meta property="og:title" content="Download Seismo 0.1.0">
+  <meta property="og:description" content="Download Seismo 0.1.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;600&family=Saira:wdth,wght@112..125,600..700&display=swap">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Seismo, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>SEISMO</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/tour/"><small>CH.1</small>Tour</a>
+        <a href="/download/" aria-current="page"><small>CH.2</small>Download</a>
+        <a href="/performance/"><small>CH.3</small>Performance</a>
+        <a href="/manual/"><small>CH.4</small>Manual</a>
+        <a class="gh" href="https://github.com/chetanyatrehan/seismo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+
+    <div class="wrap page-head">
+      <span class="eyebrow">CH.2 · Download</span>
+      <h1>Seismo 0.1.0</h1>
+      <p class="lead">A pre-release for Windows 10 and 11, 64-bit. Free and open source. Both files hold the same Seismo; pick how you want it on your PC.</p>
+    </div>
+
+    <div class="wrap">
+      <div class="files">
+        <div class="file sheet">
+          <div class="file-head"><span class="label">Recommended</span><h2>Installer</h2></div>
+          <p>Installs Seismo for you only, without admin rights, into your user folder. Adds it to the Start menu, and removes it cleanly from Settings, Apps.</p>
+          <div class="actions"><a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-setup.exe">Download installer <small>5.2 MB</small></a></div>
+          <span class="label">Seismo-0.1.0-x64-setup.exe</span>
+          <div class="copy"><code id="sha-setup">bbd37d8bfc3004952211f70d429392a353a68c7285a336179ae4e128a8fa4c78</code><button type="button" data-copy="sha-setup">Copy SHA-256</button></div>
+        </div>
+        <div class="file sheet">
+          <div class="file-head"><span class="label">No install</span><h2>Portable zip</h2></div>
+          <p>Unzip anywhere and open <code>seismo.exe</code>. Nothing is installed; delete the folder to remove it. Settings and history are kept in your user profile either way.</p>
+          <div class="actions"><a class="btn" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-portable.zip">Download zip <small>6.5 MB</small></a></div>
+          <span class="label">Seismo-0.1.0-x64-portable.zip</span>
+          <div class="copy"><code id="sha-zip">8aaee3e7059803b6df296ee9cb472b673f45f15fdf2c6fa7cd2860ecbd4a356c</code><button type="button" data-copy="sha-zip">Copy SHA-256</button></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="section" style="margin-top:56px">
+      <div class="wrap">
+        <div class="steps">
+          <div>
+            <span class="label">01 · The first start</span>
+            <h3>"Windows protected your PC"</h3>
+            <p>Seismo is not code-signed yet, so Windows SmartScreen may stop it the first time. Click <b>More info</b>, then <b>Run anyway</b>. It only asks once per file. <a href="/manual/#signing">Why it is not signed yet</a>.</p>
+          </div>
+          <div>
+            <span class="label">02 · Check the file</span>
+            <h3>Compare the checksum</h3>
+            <p>In PowerShell, in the folder you downloaded to:</p>
+            <div class="copy"><code id="hash-cmd">Get-FileHash .\Seismo-0.1.0-x64-setup.exe</code><button type="button" data-copy="hash-cmd">Copy</button></div>
+            <p class="fine" style="margin-top:10px">The Hash it prints must match the SHA-256 above, which the release page lists too.</p>
+          </div>
+          <div>
+            <span class="label">03 · Requirements</span>
+            <h3>What it needs</h3>
+            <ul class="ticks">
+              <li>Windows 10 or 11, 64-bit.</li>
+              <li>About 15 MB of memory with the window open, 8.5 MB in the background.</li>
+              <li>No admin rights and no internet connection.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Where it comes from</span>
+          <div>
+            <h2>Built from the source, in public.</h2>
+            <p class="lead" style="margin-top:14px">Both files are built by a GitHub Actions workflow from the tagged source, with no build cache, then checked and published. The <a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">release page</a> has the changes and the same checksums; the <a href="https://github.com/chetanyatrehan/seismo">source</a> is MIT licensed.</p>
+            <p class="fine">Seismo's interface is built with <a href="https://slint.dev">Slint</a>. The licenses of everything inside it are in THIRD-PARTY-NOTICES.txt, next to seismo.exe.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="plate">
+        <div><span class="k">Station</span><span class="station">SEISMO</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
+        <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
+        <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/chetanyatrehan/seismo">Source</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/chetanyatrehan/seismo/issues">Report a problem</a>
+        <a href="https://slint.dev">Made with Slint</a>
+        <span>This site has no cookies and no analytics.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

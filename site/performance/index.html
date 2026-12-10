@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>html{background:#e9e6df}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance: Seismo</title>
+  <meta name="description" content="Seismo opens in 143 ms, uses 15 MB of memory while recording and 0.14% of the CPU while idle. How it was measured.">
+  <meta name="theme-color" content="#e9e6df">
+  <meta property="og:title" content="Performance: Seismo">
+  <meta property="og:description" content="Seismo opens in 143 ms, uses 15 MB of memory while recording and 0.14% of the CPU while idle. How it was measured.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;600&family=Saira:wdth,wght@112..125,600..700&display=swap">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Seismo, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>SEISMO</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/tour/"><small>CH.1</small>Tour</a>
+        <a href="/download/"><small>CH.2</small>Download</a>
+        <a href="/performance/" aria-current="page"><small>CH.3</small>Performance</a>
+        <a href="/manual/"><small>CH.4</small>Manual</a>
+        <a class="gh" href="https://github.com/chetanyatrehan/seismo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+
+    <div class="wrap page-head">
+      <span class="eyebrow">CH.3 · Performance</span>
+      <h1>Light enough to leave running.</h1>
+      <p class="lead">A recorder is only useful if it is running when the slowdown happens. So Seismo has a budget, and every release is measured against it.</p>
+    </div>
+
+    <div class="wrap">
+      <div class="gauges">
+        <div class="gauge sheet"><span class="label">First frame drawn</span><b>143 ms</b><div class="scale" aria-hidden="true"><i style="width:72%"></i></div><span class="fine">Budget: under 200 ms</span></div>
+        <div class="gauge sheet"><span class="label">Memory while recording</span><b>15 MB</b><div class="scale" aria-hidden="true"><i style="width:50%"></i></div><span class="fine">Budget: under 30 MB</span></div>
+        <div class="gauge sheet"><span class="label">CPU while idle</span><b>0.14%</b><div class="scale" aria-hidden="true"><i style="width:28%"></i></div><span class="fine">Budget: under 0.5%</span></div>
+        <div class="gauge sheet"><span class="label">Memory in the background</span><b>8.5 MB</b><div class="scale" aria-hidden="true"><i style="width:28%"></i></div><span class="fine">Budget: under 30 MB</span></div>
+      </div>
+    </div>
+
+    <section class="section" style="margin-top:56px">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Readings</span>
+          <h2>Seismo 0.1.0, measured.</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="table">
+            <thead><tr><th>Reading</th><th>Budget</th><th>0.1.0</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>First frame drawn</td><td>under 200 ms</td><td class="num">143 ms</td><td>The median of 10 starts, from launch to the first full frame with real data. Windows 11 adds its own short opening animation to every app.</td></tr>
+              <tr><td>Memory with history recording</td><td>under 30 MB</td><td class="num">15 MB</td><td>Private working set with the window open; 8.5 MB in the notification area.</td></tr>
+              <tr><td>CPU while idle</td><td>under 0.5%</td><td class="num">0.14%</td><td>Of all CPUs, sampling every second, over a minute; 0.06% in the notification area.</td></tr>
+              <tr><td>History on disk</td><td>small and capped</td><td class="num">3 MB/day</td><td>About 1.2 MB per hour of one-second detail, kept for 2 hours, and 0.5 MB per day of minute summaries. Never more than 64 MB.</td></tr>
+              <tr><td>Download</td><td></td><td class="num">5.2 MB</td><td>The installer; the portable zip is 6.5 MB. seismo.exe is one 12.7 MB file.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap with-toc">
+        <span class="label">Method</span>
+        <div class="prose">
+          <h2>How it is measured</h2>
+          <p>With <code>scripts/bench.ps1</code> from the repository, on the release build, with history recording and the "Why is my PC slow?" rules running: 10 starts, then a minute idle. The PC is a mid-range Windows 11 laptop, plugged in, with a normal set of apps open. Anyone can run the same script.</p>
+          <h2>Why it is light</h2>
+          <ul>
+            <li><b>Native code.</b> Seismo is written in Rust with its own interface (Slint, drawn in software). There is no web browser inside it, which alone would cost more than the whole memory budget.</li>
+            <li><b>One call per sample.</b> All processes are read with one Windows call per second. Labels and icons are looked up once and kept.</li>
+            <li><b>Slow things wait.</b> The GPU counters open on a background thread, and the Startup page reads the event log only when it is opened.</li>
+            <li><b>Small history.</b> Its own file format with a checksum on every record, one-second detail only for the last hours, and a hard cap.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="plate">
+        <div><span class="k">Station</span><span class="station">SEISMO</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
+        <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
+        <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/chetanyatrehan/seismo">Source</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/chetanyatrehan/seismo/issues">Report a problem</a>
+        <a href="https://slint.dev">Made with Slint</a>
+        <span>This site has no cookies and no analytics.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

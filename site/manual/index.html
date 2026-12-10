@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>html{background:#e9e6df}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual: Seismo</title>
+  <meta name="description" content="Keys, where Seismo keeps its data, startup changes, alerts, accessibility, privacy, removing Seismo, and common questions.">
+  <meta name="theme-color" content="#e9e6df">
+  <meta property="og:title" content="Manual: Seismo">
+  <meta property="og:description" content="Keys, where Seismo keeps its data, startup changes, alerts, accessibility, privacy, removing Seismo, and common questions.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;600&family=Saira:wdth,wght@112..125,600..700&display=swap">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Seismo, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>SEISMO</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/tour/"><small>CH.1</small>Tour</a>
+        <a href="/download/"><small>CH.2</small>Download</a>
+        <a href="/performance/"><small>CH.3</small>Performance</a>
+        <a href="/manual/" aria-current="page"><small>CH.4</small>Manual</a>
+        <a class="gh" href="https://github.com/chetanyatrehan/seismo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+
+    <div class="wrap page-head">
+      <span class="eyebrow">CH.4 · Manual</span>
+      <h1>The station manual.</h1>
+      <p class="lead">Everything Seismo does is on screen; this page is for the details.</p>
+    </div>
+
+    <div class="wrap with-toc">
+      <nav class="toc" aria-label="On this page"><span class="label">Contents</span><ol>
+        <li><a href="#keys">Keys</a></li>
+        <li><a href="#data">Where your data is</a></li>
+        <li><a href="#startup">Startup changes</a></li>
+        <li><a href="#alerts">Alerts</a></li>
+        <li><a href="#accessibility">Accessibility</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#uninstall">Removing Seismo</a></li>
+        <li><a href="#questions">Questions</a></li>
+      </ol></nav>
+      <div class="prose">
+        <h2 id="keys">Keys</h2>
+        <table class="table">
+          <thead><tr><th>Keys</th><th>Where</th><th>What they do</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Anywhere</td><td>The command palette: pages, apps, Rewind spans and spikes, settings</td></tr>
+            <tr><td><kbd>1</kbd> to <kbd>4</kbd></td><td>Anywhere, except while typing</td><td>Live, Rewind, Startup, Why slow?</td></tr>
+            <tr><td><kbd>/</kbd></td><td>Anywhere</td><td>Filter the live view</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Enter</kbd></td><td>Live view</td><td>Move the selection, show details</td></tr>
+            <tr><td><kbd>Del</kbd>, <kbd>Shift</kbd>+<kbd>Del</kbd></td><td>Live view</td><td>End the app, or the app with its child processes (each asks first)</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd>, <kbd>[</kbd> <kbd>]</kbd>, <kbd>Esc</kbd></td><td>Rewind</td><td>Move through the recording (<kbd>Shift</kbd> for more), jump between spikes, back to live</td></tr>
+            <tr><td><kbd>Tab</kbd>, arrows</td><td>Settings and dialogs</td><td>Move between controls; choose an option</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="data">Where your data is</h2>
+        <table class="table">
+          <tbody>
+            <tr><td><code>%APPDATA%\Seismo\settings.ini</code></td><td>Settings</td></tr>
+            <tr><td><code>%LOCALAPPDATA%\Seismo\History</code></td><td>History for Rewind</td></tr>
+            <tr><td><code>%LOCALAPPDATA%\Seismo\boots.txt</code></td><td>The starts of Windows the Startup page has read</td></tr>
+          </tbody>
+        </table>
+        <p>The history holds CPU, memory and GPU numbers and the names and paths of the busiest apps: no window titles, command lines or file contents. Settings can turn recording off or delete it.</p>
+
+        <h2 id="startup">Startup changes</h2>
+        <p>Turning a startup entry off writes the same value Task Manager writes, so it shows as off there too. "Delay 60 s" turns the entry off and adds a task for your user in Task Scheduler (folder <code>\Seismo</code>) that starts it a minute after you sign in. It works without Seismo running. "Undo delay" puts it back. Entries that need admin rights are marked and left alone.</p>
+
+        <h2 id="alerts">Alerts</h2>
+        <p>Alerts are off until you turn them on in Seismo's Alerts page. They need Seismo running, usually in the notification area, so "Keep recording when the window is closed" should stay on.</p>
+
+        <h2 id="accessibility">Accessibility</h2>
+        <ul>
+          <li>Contrast themes: every colour comes from the theme you chose in Windows.</li>
+          <li>Animation effects off in Windows: nothing in Seismo moves.</li>
+          <li>Display scales from 100% to 200%; the window opens where it fits.</li>
+          <li>Every control works with the keyboard and has a name for screen readers.</li>
+        </ul>
+
+        <h2 id="privacy">Privacy</h2>
+        <p>Seismo makes no network connections: no telemetry, no update check, no crash reports, no account. The build itself rejects network code. Check for new versions on the <a href="/download/">download page</a>.</p>
+
+        <h2 id="uninstall">Removing Seismo</h2>
+        <p><b>Installed:</b> Settings, Apps, Installed apps, Seismo, Uninstall. The uninstaller offers to undo delayed startup apps, and asks whether to delete your history and settings.</p>
+        <p><b>Portable:</b> turn off "Start with Windows" in Settings, undo any delays on the Startup page, quit Seismo from its icon next to the clock, then delete the folder and, if you want, the data folders above.</p>
+
+        <h2 id="questions">Questions</h2>
+        <h3>Does it need admin rights?</h3>
+        <p>No, never. Some details of system processes are hidden from normal users; Seismo shows what it can and says when something needs admin.</p>
+        <h3>Why no disk or network columns?</h3>
+        <p>Per-app disk and network use needs a kernel trace, which needs admin rights. Seismo stays a normal app, so it shows CPU, memory and GPU.</p>
+        <h3 id="signing">Why does Windows warn about it?</h3>
+        <p>Windows SmartScreen warns about new files that are not code-signed. Seismo is not signed yet. Free signing for open source projects is being looked into for when the project is public. Until then, compare the SHA-256 checksum on the download page.</p>
+        <h3>Does recording slow the PC down?</h3>
+        <p>About 0.06% of the CPU and 8.5 MB of memory in the background. See <a href="/performance/">performance</a>.</p>
+        <h3>Can Seismo end the wrong process?</h3>
+        <p>Protected Windows processes cannot be ended from Seismo, ending anything asks first, and Seismo checks that the process is still the one you chose, because Windows reuses process IDs.</p>
+      </div>
+    </div>
+
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="plate">
+        <div><span class="k">Station</span><span class="station">SEISMO</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
+        <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
+        <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/chetanyatrehan/seismo">Source</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/chetanyatrehan/seismo/issues">Report a problem</a>
+        <a href="https://slint.dev">Made with Slint</a>
+        <span>This site has no cookies and no analytics.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

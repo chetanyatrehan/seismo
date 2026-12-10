@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>html{background:#e9e6df}</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seismo: a task manager for Windows that remembers</title>
+  <meta name="description" content="An open-source task manager for Windows that keeps recording, so you can go back to the moment your PC slowed down and see which app did it.">
+  <meta name="theme-color" content="#e9e6df">
+  <meta property="og:title" content="Seismo: a task manager for Windows that remembers">
+  <meta property="og:description" content="An open-source task manager for Windows that keeps recording, so you can go back to the moment your PC slowed down and see which app did it.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;600&family=Saira:wdth,wght@112..125,600..700&display=swap">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/helicorder.js" defer></script>
+  <script src="/assets/seismometer.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Seismo, home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="1.9" y="1.9" width="60.2" height="60.2" rx="12.8" fill="#24231f"/><polyline points="9.6,36.5 19.2,36.5 23.7,30.1 28.2,42.2 33.3,14.1 38.4,49.9 42.9,29.4 46.7,36.5 51.2,36.5" fill="none" stroke="#f1efe9" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51.2" cy="36.5" r="5.4" fill="#ff6b7c"/></svg><span>SEISMO</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="/tour/"><small>CH.1</small>Tour</a>
+        <a href="/download/"><small>CH.2</small>Download</a>
+        <a href="/performance/"><small>CH.3</small>Performance</a>
+        <a href="/manual/"><small>CH.4</small>Manual</a>
+        <a class="gh" href="https://github.com/chetanyatrehan/seismo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+
+    <div class="seismometer" data-seismometer role="img" aria-label="A live seismometer trace that shakes when you move the mouse or scroll.">
+      <canvas aria-hidden="true"></canvas>
+      <div class="meter" aria-hidden="true"><span class="rec">Seismometer · live</span><span class="wide">Paper speed <b>240 mm/s</b></span><span>Amplitude <b data-amp>000</b></span><span class="wide">Events <b data-events>3</b></span></div>
+      <div class="hint" aria-hidden="true"><span class="for-mouse">Move the mouse or scroll: <b>this page records you</b>, the way Seismo records your PC.</span><span class="for-touch">Scroll or tap: <b>this page records you</b>.</span></div>
+    </div>
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">Seismo 0.1.0 · pre-release · Windows 10 and 11</span>
+            <h1>Your PC's last 24 hours, on one sheet.</h1>
+            <p class="lead" style="margin-top:20px">Seismo is an open-source task manager for Windows that keeps recording. When your PC slows down it leaves a mark, and you can go back to that moment to see which app did it.</p>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-setup.exe">Download for Windows <small>0.1.0 · 5.2 MB</small></a>
+              <a class="btn" href="/tour/">See how it works</a>
+            </div>
+            <p class="fine">Free and open source (MIT). No admin rights, no account, no network connections.</p>
+          </div>
+          <div class="readings" aria-label="Measured on a mid-range laptop">
+            <div data-share style="--share:0.715"><b>143 ms</b><span>to the first frame<br>budget 200 ms</span></div>
+            <div data-share style="--share:0.5"><b>15 MB</b><span>of memory while recording<br>budget 30 MB</span></div>
+            <div data-share style="--share:0.28"><b>0.14%</b><span>of the CPU while idle<br>budget 0.5%</span></div>
+            <div><b>0</b><span>network connections<br>ever</span></div>
+          </div>
+        </div>
+
+        <div class="record">
+          <div class="record-label" aria-hidden="true">
+            <div>STATION<b>SEISMO</b></div>
+            <div>CHANNEL<b>CPU</b></div>
+            <div>DAY<b>A SAMPLE DAY</b></div>
+            <div>SCALE<b>1 LINE = 1 HOUR</b></div>
+            <div>Point at the sheet to read it</div>
+          </div>
+          <div class="plot marks" data-helicorder>
+            <svg class="trace" role="img" aria-label="A day plot of CPU use: 24 lines, one per hour. Three events are circled: Windows Update at 09:12, a web browser tab at 14:02, and a video export at 21:30."></svg>
+            <div class="cross"></div>
+            <div class="loupe" aria-hidden="true"><svg></svg></div>
+            <div class="readout" aria-hidden="true"></div>
+            <noscript><p class="fine" style="padding:12px">The day plot needs JavaScript. It shows a made-up day of CPU use, with three events circled.</p></noscript>
+          </div>
+          <div class="picks" role="group" aria-label="Events on this sheet">
+            <button type="button" data-pick="EV-1" aria-pressed="false"><span class="ev">EV-1 · 09:12</span><b>Windows Update</b>, installing updates for 6 minutes</button>
+            <button type="button" data-pick="EV-2" aria-pressed="false"><span class="ev">EV-2 · 14:02</span><b>Web browser</b>, one tab at 100% CPU for 45 seconds</button>
+            <button type="button" data-pick="EV-3" aria-pressed="false"><span class="ev">EV-3 · 21:30</span><b>Video editor</b>, exporting a video for 9 minutes</button>
+          </div>
+          <p class="sr-only" aria-live="polite" data-helicorder-live></p>
+          <p class="fine plot-note">A made-up day, drawn the way Seismo records: every second, kept for 24 hours. Big swings reach into the next hours, as they do on a real seismograph's drum.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="margin-top:72px">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Four channels</span>
+          <div>
+            <h2>What Task Manager shows, and what it forgets.</h2>
+            <p class="lead" style="margin-top:14px">Task Manager tells you what is busy now. Seismo also tells you what was busy then, how long your last start took, and why the PC feels slow, in plain words.</p>
+          </div>
+        </div>
+        <div class="channels">
+          <a class="channel" href="/tour/#live"><span class="ch">CH.1</span><h3>Live view</h3><p>Apps grouped the way you think of them, with CPU, memory and GPU. End a task safely: protected system processes stay out of reach.</p><svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0.0 26.2L2.0 27.7L4.0 25.9L6.0 28.0L8.0 26.2L10.0 27.9L12.0 26.1L14.0 27.5L16.0 26.1L18.0 27.9L20.0 26.2L22.0 28.1L24.0 26.3L26.0 27.8L28.0 26.3L30.0 28.2L32.0 26.0L34.0 28.1L36.0 25.9L38.0 27.5L40.0 26.1L42.0 28.2L44.0 26.4L46.0 28.0L48.0 26.4L50.0 28.1L52.0 26.4L54.0 27.7L56.0 26.1L58.0 27.7L60.0 26.2L62.0 27.9L64.0 26.4L66.0 27.9L68.0 25.8L70.0 27.7L72.0 26.3L74.0 28.0L76.0 25.9L78.0 27.9L80.0 26.5L82.0 27.8L84.0 25.9L86.0 28.0L88.0 26.5L90.0 27.8L92.0 25.8L94.0 28.1L96.0 26.2L98.0 27.7L100.0 26.2L102.0 27.5L104.0 25.9L106.0 27.7L108.0 26.3L110.0 27.9L112.0 26.1L114.0 27.8L116.0 26.3L118.0 28.2L120.0 25.8L122.0 27.6L124.0 26.0L126.0 27.5L128.0 25.8L130.0 27.9L132.0 26.2L134.0 27.9L136.0 26.2L138.0 27.8L140.0 26.5L142.0 28.0L144.0 26.3L146.0 27.6L148.0 25.9L150.0 28.2L152.0 26.3L154.0 27.5L156.0 26.1L158.0 27.8L160.0 26.0L162.0 28.0L164.0 26.1L166.0 27.9L168.0 26.4L170.0 27.8L172.0 26.1L174.0 27.6L176.0 26.3L178.0 28.2L180.0 26.1L182.0 28.0L184.0 25.9L186.0 27.7L188.0 25.9L190.0 27.8L192.0 26.3L194.0 27.9L196.0 26.5L198.0 27.7L200.0 24.7L202.0 28.9L204.0 22.2L206.0 32.0L208.0 20.5L210.0 30.9L212.0 18.8L214.0 38.0L216.0 17.5L218.0 37.1L220.0 15.1L222.0 39.8L224.0 9.6L226.0 45.1L228.0 18.5L230.0 46.3L232.0 5.4L234.0 41.3L236.0 15.8L238.0 48.6L240.0 11.6L242.0 43.0L244.0 13.4L246.0 41.1L248.0 15.5L250.0 35.2L252.0 20.5L254.0 32.2L256.0 20.6L258.0 35.3L260.0 22.1L262.0 30.6L264.0 25.0L266.0 28.5L268.0 25.2L270.0 27.9L272.0 26.3L274.0 27.7L276.0 26.5L278.0 27.5L280.0 25.8L282.0 27.5L284.0 26.4L286.0 27.9L288.0 26.2L290.0 27.7L292.0 26.5L294.0 27.8L296.0 25.9L298.0 27.8L300.0 26.4" fill="none" stroke="#24231f" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="234.0" cy="27" r="24" fill="none" stroke="#b0172d" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></a>
+          <a class="channel" href="/tour/#rewind"><span class="ch">CH.2</span><h3>Rewind</h3><p>Go back to any second of the last 24 hours (or 7 days) and see which apps were using the PC. Spikes are marked with the app behind them.</p><svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0.0 26.3L2.0 28.2L4.0 26.0L6.0 28.1L8.0 25.9L10.0 27.5L12.0 26.1L14.0 28.2L16.0 26.4L18.0 28.0L20.0 26.4L22.0 28.1L24.0 26.4L26.0 27.7L28.0 26.1L30.0 27.7L32.0 26.2L34.0 27.9L36.0 26.4L38.0 27.9L40.0 25.8L42.0 27.7L44.0 26.3L46.0 28.0L48.0 25.9L50.0 27.9L52.0 26.5L54.0 27.8L56.0 25.9L58.0 28.0L60.0 26.5L62.0 27.8L64.0 25.8L66.0 28.1L68.0 26.2L70.0 27.7L72.0 26.2L74.0 28.1L76.0 23.4L78.0 29.9L80.0 23.2L82.0 32.8L84.0 20.3L86.0 34.2L88.0 20.5L90.0 39.2L92.0 13.4L94.0 34.4L96.0 13.4L98.0 35.0L100.0 8.1L102.0 41.6L104.0 13.1L106.0 44.4L108.0 10.8L110.0 42.6L112.0 18.3L114.0 44.1L116.0 15.5L118.0 36.6L120.0 12.3L122.0 42.1L124.0 19.2L126.0 32.7L128.0 18.8L130.0 33.4L132.0 19.8L134.0 33.5L136.0 22.1L138.0 30.9L140.0 25.2L142.0 28.7L144.0 26.1L146.0 27.6L148.0 26.3L150.0 28.2L152.0 26.1L154.0 28.0L156.0 25.9L158.0 27.7L160.0 25.9L162.0 27.8L164.0 26.3L166.0 27.9L168.0 26.5L170.0 27.7L172.0 25.9L174.0 27.6L176.0 25.9L178.0 27.9L180.0 26.0L182.0 27.5L184.0 26.0L186.0 28.2L188.0 26.1L190.0 27.9L192.0 26.1L194.0 27.9L196.0 25.8L198.0 28.1L200.0 26.5L202.0 28.1L204.0 25.9L206.0 27.7L208.0 26.4L210.0 28.2L212.0 26.1L214.0 28.0L216.0 26.1L218.0 28.0L220.0 26.1L222.0 27.7L224.0 26.4L226.0 27.5L228.0 26.2L230.0 28.1L232.0 26.2L234.0 27.7L236.0 26.5L238.0 27.5L240.0 26.1L242.0 27.9L244.0 26.3L246.0 27.7L248.0 26.5L250.0 27.5L252.0 25.8L254.0 27.5L256.0 26.4L258.0 27.9L260.0 26.2L262.0 27.7L264.0 26.5L266.0 27.8L268.0 25.9L270.0 27.8L272.0 26.4L274.0 27.6L276.0 25.8L278.0 27.7L280.0 26.4L282.0 27.9L284.0 26.5L286.0 27.9L288.0 26.3L290.0 27.6L292.0 26.0L294.0 27.6L296.0 26.1L298.0 28.1L300.0 25.8" fill="none" stroke="#24231f" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="108.0" cy="27" r="24" fill="none" stroke="#b0172d" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></a>
+          <a class="channel" href="/tour/#startup"><span class="ch">CH.3</span><h3>Startup</h3><p>How long each start of Windows took, from the event log, and which startup apps slowed it down. Turn them off or start them a minute later.</p><svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0.0 26.4L2.0 27.7L4.0 26.1L6.0 27.7L8.0 26.2L10.0 27.9L12.0 26.4L14.0 27.9L16.0 25.8L18.0 27.7L20.0 26.3L22.0 28.0L24.0 25.9L26.0 27.9L28.0 26.5L30.0 27.8L32.0 25.9L34.0 28.0L36.0 26.5L38.0 27.8L40.0 25.8L42.0 28.1L44.0 26.2L46.0 27.7L48.0 26.2L50.0 27.5L52.0 25.9L54.0 27.7L56.0 26.3L58.0 27.9L60.0 26.1L62.0 27.8L64.0 26.3L66.0 28.2L68.0 25.8L70.0 27.6L72.0 26.0L74.0 27.5L76.0 25.8L78.0 27.9L80.0 26.2L82.0 27.9L84.0 26.2L86.0 27.8L88.0 26.5L90.0 28.0L92.0 26.3L94.0 27.6L96.0 25.9L98.0 28.2L100.0 26.3L102.0 27.5L104.0 26.1L106.0 27.8L108.0 26.0L110.0 28.0L112.0 26.1L114.0 27.9L116.0 26.4L118.0 27.8L120.0 26.1L122.0 27.6L124.0 26.3L126.0 28.2L128.0 26.1L130.0 28.5L132.0 24.2L134.0 29.7L136.0 21.9L138.0 31.7L140.0 22.4L142.0 34.2L144.0 22.4L146.0 34.4L148.0 14.6L150.0 34.5L152.0 12.0L154.0 40.6L156.0 11.2L158.0 35.7L160.0 10.1L162.0 48.5L164.0 9.4L166.0 44.1L168.0 9.6L170.0 43.2L172.0 7.7L174.0 44.5L176.0 19.8L178.0 41.2L180.0 13.2L182.0 34.9L184.0 21.1L186.0 37.8L188.0 19.8L190.0 33.9L192.0 21.7L194.0 31.8L196.0 23.7L198.0 28.8L200.0 26.1L202.0 27.5L204.0 26.2L206.0 28.1L208.0 26.2L210.0 27.7L212.0 26.5L214.0 27.5L216.0 26.1L218.0 27.9L220.0 26.3L222.0 27.7L224.0 26.5L226.0 27.5L228.0 25.8L230.0 27.5L232.0 26.4L234.0 27.9L236.0 26.2L238.0 27.7L240.0 26.5L242.0 27.8L244.0 25.9L246.0 27.8L248.0 26.4L250.0 27.6L252.0 25.8L254.0 27.7L256.0 26.4L258.0 27.9L260.0 26.5L262.0 27.9L264.0 26.3L266.0 27.6L268.0 26.0L270.0 27.6L272.0 26.1L274.0 28.1L276.0 25.8L278.0 27.6L280.0 25.8L282.0 28.0L284.0 26.4L286.0 27.6L288.0 26.2L290.0 28.1L292.0 26.4L294.0 28.1L296.0 25.8L298.0 27.7L300.0 26.2" fill="none" stroke="#24231f" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="165.0" cy="27" r="24" fill="none" stroke="#b0172d" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></a>
+          <a class="channel" href="/tour/#why"><span class="ch">CH.4</span><h3>Why is my PC slow?</h3><p>Fixed rules read the last 10 minutes and answer in a sentence, naming the apps involved. No AI, no internet.</p><svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0.0 25.9L2.0 27.9L4.0 26.5L6.0 27.8L8.0 25.9L10.0 28.0L12.0 26.5L14.0 27.8L16.0 25.8L18.0 28.1L20.0 26.2L22.0 27.7L24.0 26.2L26.0 28.1L28.0 23.4L30.0 29.9L32.0 23.2L34.0 32.8L36.0 20.3L38.0 34.2L40.0 20.5L42.0 39.2L44.0 13.4L46.0 34.4L48.0 13.4L50.0 35.0L52.0 8.1L54.0 41.6L56.0 13.1L58.0 44.4L60.0 10.8L62.0 42.6L64.0 18.3L66.0 44.1L68.0 15.5L70.0 36.6L72.0 12.3L74.0 42.1L76.0 19.2L78.0 32.7L80.0 18.8L82.0 33.4L84.0 19.8L86.0 33.5L88.0 22.1L90.0 30.9L92.0 25.2L94.0 28.7L96.0 26.1L98.0 27.6L100.0 26.3L102.0 28.2L104.0 26.1L106.0 28.0L108.0 25.9L110.0 27.7L112.0 25.9L114.0 27.8L116.0 26.3L118.0 27.9L120.0 26.5L122.0 27.7L124.0 25.9L126.0 27.6L128.0 25.9L130.0 27.9L132.0 26.0L134.0 27.5L136.0 26.0L138.0 28.2L140.0 26.1L142.0 27.9L144.0 26.1L146.0 27.9L148.0 25.8L150.0 28.1L152.0 26.5L154.0 28.1L156.0 25.9L158.0 27.7L160.0 26.4L162.0 28.2L164.0 26.1L166.0 28.0L168.0 26.1L170.0 28.0L172.0 26.1L174.0 27.7L176.0 26.4L178.0 27.5L180.0 26.2L182.0 28.1L184.0 26.2L186.0 27.7L188.0 26.5L190.0 27.5L192.0 26.1L194.0 27.9L196.0 26.3L198.0 27.7L200.0 26.5L202.0 27.5L204.0 25.8L206.0 27.5L208.0 26.4L210.0 27.9L212.0 26.2L214.0 27.7L216.0 26.5L218.0 27.8L220.0 25.9L222.0 27.8L224.0 26.4L226.0 27.6L228.0 25.8L230.0 27.7L232.0 26.4L234.0 27.9L236.0 26.5L238.0 27.9L240.0 26.3L242.0 27.6L244.0 26.0L246.0 27.6L248.0 26.1L250.0 28.1L252.0 25.8L254.0 27.6L256.0 25.8L258.0 28.0L260.0 26.4L262.0 27.6L264.0 26.2L266.0 28.1L268.0 26.4L270.0 28.1L272.0 25.8L274.0 27.7L276.0 26.2L278.0 27.6L280.0 26.3L282.0 27.7L284.0 26.0L286.0 28.0L288.0 26.3L290.0 28.0L292.0 26.2L294.0 27.9L296.0 26.0L298.0 27.5L300.0 26.0" fill="none" stroke="#24231f" stroke-width="1" vector-effect="non-scaling-stroke"/><circle cx="60.0" cy="27" r="24" fill="none" stroke="#b0172d" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Station rules</span>
+          <h2>A recorder you can leave running.</h2>
+        </div>
+        <div class="channels">
+          <div class="channel"><span class="ch">01</span><h3>It runs as you</h3><p>No admin rights, ever. Seismo installs for your user only and never asks Windows for more.</p></div>
+          <div class="channel"><span class="ch">02</span><h3>It stays on your PC</h3><p>No network connections at all: no telemetry, no update check, no account. The build refuses network code.</p></div>
+          <div class="channel"><span class="ch">03</span><h3>It asks first</h3><p>Ending an app or changing a startup entry asks first, and every startup change can be undone.</p></div>
+          <div class="channel"><span class="ch">04</span><h3>It stays small</h3><p>About 3 MB of history a day, never more than 64 MB, and 8.5 MB of memory while it records in the background.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="label">Download</span>
+          <div>
+            <h2>Seismo 0.1.0</h2>
+            <p class="lead" style="margin-top:14px">A per-user installer, or a portable zip that needs no install. Windows 10 and 11, 64-bit.</p>
+            <div class="actions">
+              <a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-setup.exe">Download for Windows <small>0.1.0 · 5.2 MB</small></a>
+              <a class="btn" href="/download/">Portable zip and checksums</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="plate">
+        <div><span class="k">Station</span><span class="station">SEISMO</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
+        <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
+        <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/chetanyatrehan/seismo">Source</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/chetanyatrehan/seismo/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/chetanyatrehan/seismo/issues">Report a problem</a>
+        <a href="https://slint.dev">Made with Slint</a>
+        <span>This site has no cookies and no analytics.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

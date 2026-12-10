@@ -24,6 +24,7 @@ cargo build
 | `crates/seismo-app/` | The UI and the `seismo.exe` binary |
 | `scripts/` | Dependency checks, the benchmark (`bench.ps1`), packaging (`package.ps1`, `third-party-notices.ps1`, `get-nsis.ps1`) and release notes |
 | `packaging/` | The NSIS installer script and the portable zip's README |
+| `site/` | The website: static pages, deployed by Vercel (see `site/README.md`) |
 
 ## Commands
 
@@ -65,6 +66,7 @@ Only the maintainer releases, and nothing is published without a review:
 2. Run `scripts/package.ps1` and try both files: install, upgrade over the last version while it runs, uninstall, and the zip.
 3. Commit, then push a tag `v<version>`. The release workflow builds both files from the tag on a clean checkout and creates a draft release.
 4. Read the draft, check its files and checksums, and publish it.
+5. Update the website in `site/` with the new version, sizes and checksums (see `site/README.md`), and run `scripts/check-site.ps1`.
 
 ## Unsafe code
 
