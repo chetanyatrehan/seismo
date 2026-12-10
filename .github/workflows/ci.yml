@@ -42,6 +42,10 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
+      - name: Website
+        shell: pwsh
+        run: ./scripts/check-site.ps1
+
       - name: Format
         run: cargo fmt --all --check
 
