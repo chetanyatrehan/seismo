@@ -29,6 +29,8 @@ use windows::core::{PCWSTR, w};
 pub const WINDOW_CLASS: PCWSTR = w!("SeismoTrayWindow");
 /// Sent to the hidden window by a second copy of Seismo: show the window.
 pub const WM_SHOW_REQUEST: u32 = WM_APP + 2;
+/// Sent to the hidden window by `seismo --quit` (the installer): quit like the menu does.
+pub const WM_QUIT_REQUEST: u32 = WM_APP + 3;
 /// The icon's clicks arrive as this message.
 const WM_TRAY: u32 = WM_APP + 1;
 /// Enter or Space on the icon, with NOTIFYICON_VERSION_4.
@@ -268,6 +270,10 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
         }
         WM_SHOW_REQUEST => {
             emit(TrayEvent::Open);
+            LRESULT(0)
+        }
+        WM_QUIT_REQUEST => {
+            emit(TrayEvent::Quit);
             LRESULT(0)
         }
         // Programs such as `taskkill` (without /F) or an installer ask every window to

@@ -10,6 +10,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_icon;
+mod commands;
 mod end_task;
 mod palette;
 mod recording;
@@ -1246,6 +1247,10 @@ fn startup_mark(label: &str) {
 
 fn main() -> Result<(), slint::PlatformError> {
     startup_mark("main started");
+    // The installer's commands run without a window.
+    if let Some(code) = commands::run(std::env::args().skip(1), INSTANCE_NAME) {
+        std::process::exit(code);
+    }
     let background = std::env::args().any(|a| a == autostart::BACKGROUND_ARG);
     // One Seismo per session: a second start shows the running one and ends.
     let Some(_instance) = instance::claim(INSTANCE_NAME) else {

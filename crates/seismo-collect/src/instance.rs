@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-use crate::tray::{WINDOW_CLASS, WM_SHOW_REQUEST};
+use crate::tray::{WINDOW_CLASS, WM_QUIT_REQUEST, WM_SHOW_REQUEST};
 
 /// Held for as long as this is the running Seismo. Dropping it lets another start.
 pub struct Instance(HANDLE);
@@ -52,6 +52,17 @@ pub fn wake_running() -> bool {
     let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     // SAFETY: posts a message to the window found above.
     unsafe { PostMessageW(Some(hwnd), WM_SHOW_REQUEST, WPARAM(0), LPARAM(0)) }.is_ok()
+}
+
+/// Asks the running Seismo to quit, as "Quit Seismo" in its icon's menu does. Returns
+/// `false` if it could not be found (it may still be starting).
+pub fn ask_to_quit() -> bool {
+    // SAFETY: looks up a top-level window by its class name, a static wide string.
+    let Ok(hwnd) = (unsafe { FindWindowW(WINDOW_CLASS, PCWSTR::null()) }) else {
+        return false;
+    };
+    // SAFETY: posts a message to the window found above.
+    unsafe { PostMessageW(Some(hwnd), WM_QUIT_REQUEST, WPARAM(0), LPARAM(0)) }.is_ok()
 }
 
 /// Brings this process's top-level window titled `title` to the front, restoring it if it

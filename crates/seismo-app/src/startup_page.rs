@@ -166,6 +166,16 @@ fn delay(places: &Places, folder: &str, entry: &Entry) -> String {
 
 /// Turns the entry back on, then removes the task. If the entry is gone, only the task goes.
 fn undo_delay(places: &Places, folder: &str, task: &str, entry: Option<&Entry>) -> String {
+    try_undo_delay(places, folder, task, entry).unwrap_or_else(|e| e)
+}
+
+/// `undo_delay`, telling success and failure apart: both carry the note to show.
+fn try_undo_delay(
+    places: &Places,
+    folder: &str,
+    task: &str,
+    entry: Option<&Entry>,
+) -> Result<String, String> {
     if let Some(entry) = entry
         && let Err(e) = set_enabled(places, entry, true)
     {
@@ -173,18 +183,40 @@ fn undo_delay(places: &Places, folder: &str, task: &str, entry: Option<&Entry>) 
             SwitchError::NeedsAdmin => "it needs administrator rights".to_string(),
             SwitchError::Failed(m) => m,
         };
-        return format!(
+        return Err(format!(
             "Could not turn {} on again: {why}. The delay is kept.",
             entry.name
-        );
+        ));
     }
     match tasks::remove_task(folder, task) {
-        Ok(()) => match entry {
+        Ok(()) => Ok(match entry {
             Some(e) => format!("{} starts with Windows again, without a delay.", e.name),
             None => "Removed the delay task.".into(),
-        },
-        Err(e) => format!("Could not remove the delay task: {}", e.message()),
+        }),
+        Err(e) => Err(format!("Could not remove the delay task: {}", e.message())),
     }
+}
+
+/// Undoes every delay in `folder`, for the uninstaller: each delayed entry starts with
+/// Windows again and its task goes. Returns how many were undone and how many failed.
+pub fn undo_all_delays(places: &Places, folder: &str) -> (usize, usize) {
+    let Ok(delays) = tasks::delays(folder) else {
+        return (0, 1);
+    };
+    if delays.is_empty() {
+        return (0, 0);
+    }
+    let mut entries = entries_of::entries(places);
+    entries.extend(tasks::logon_tasks().unwrap_or_default());
+    let mut result = (0, 0);
+    for d in delays {
+        let entry = entries.iter().find(|e| e.id == d.entry_id);
+        match try_undo_delay(places, folder, &d.task_name, entry) {
+            Ok(_) => result.0 += 1,
+            Err(_) => result.1 += 1,
+        }
+    }
+    result
 }
 
 /// The page's state on the UI thread.
@@ -532,6 +564,14 @@ mod tests {
             "the entry is on again"
         );
         assert!(tasks::delays(&folder).unwrap().is_empty());
+
+        // The uninstaller's undo of every delay.
+        assert_eq!(undo_all_delays(&places, &folder), (0, 0), "nothing delayed");
+        delay(&places, &folder, &entry);
+        assert!(!entries_of::entries(&places)[0].enabled);
+        assert_eq!(undo_all_delays(&places, &folder), (1, 0));
+        assert!(entries_of::entries(&places)[0].enabled, "on again");
+        assert!(tasks::delays(&folder).unwrap().is_empty(), "no task left");
 
         // Turning it off and on.
         assert!(switch(&places, &entry, false).contains("no longer"));
