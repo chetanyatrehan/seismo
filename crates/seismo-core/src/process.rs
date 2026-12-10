@@ -81,4 +81,7 @@ pub struct DeviceSample {
     pub gpu_dedicated_bytes: u64,
     /// GPU load per process, 0 to 100; processes that use no GPU are absent.
     pub gpu_by_pid: std::collections::HashMap<Pid, f64>,
+    /// The CPU's speed as a share of its normal (base) speed: over 100 with turbo, under
+    /// it when Windows or the firmware slows the CPU. `None` if the counter is missing.
+    pub cpu_speed: Option<f64>,
 }

@@ -11,9 +11,9 @@ use std::cell::{Cell, RefCell};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIIF_NOSOUND, NIM_ADD,
-    NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW,
-    Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIIF_NOSOUND,
+    NIIF_RESPECT_QUIET_TIME, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONUSERCLICK,
+    NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
@@ -44,6 +44,8 @@ pub enum TrayEvent {
     Open,
     /// "Quit Seismo" in the icon's menu.
     Quit,
+    /// The user clicked the notification Seismo showed last.
+    NotificationClicked,
     /// Windows is signing out or shutting down. The process ends as soon as the handler
     /// returns, so the handler must finish its work at once, not schedule it.
     EndSession,
@@ -196,7 +198,8 @@ impl Tray {
         }
         let mut d = self.data();
         d.uFlags = NIF_INFO;
-        d.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+        // Quiet: no sound, and nothing while Windows' Do not disturb is on.
+        d.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND | NIIF_RESPECT_QUIET_TIME;
         copy_wide(&mut d.szInfoTitle, title);
         copy_wide(&mut d.szInfo, text);
         // SAFETY: `d` is a live, fully set up NOTIFYICONDATAW for the icon that is shown.
@@ -253,6 +256,7 @@ extern "system" fn window_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPA
             let event = (lparam.0 as u32) & 0xFFFF;
             match event {
                 NIN_SELECT | NIN_KEYSELECT => emit(TrayEvent::Open),
+                NIN_BALLOONUSERCLICK => emit(TrayEvent::NotificationClicked),
                 WM_CONTEXTMENU => {
                     let x = i32::from((wparam.0 & 0xFFFF) as u16 as i16);
                     let y = i32::from(((wparam.0 >> 16) & 0xFFFF) as u16 as i16);

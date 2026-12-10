@@ -91,6 +91,36 @@ pub fn local_time(unix_ms: i64) -> Option<LocalTime> {
     })
 }
 
+/// Where the PC's power comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PowerStatus {
+    pub on_battery: bool,
+    pub battery_saver: bool,
+    /// 0 to 100, if the PC has a battery.
+    pub battery_percent: Option<u8>,
+}
+
+/// The power source and battery saver, or `None` if Windows cannot say.
+pub fn power_status() -> Option<PowerStatus> {
+    let mut s = windows::Win32::System::Power::SYSTEM_POWER_STATUS::default();
+    // SAFETY: `s` is a live local that Windows fills in.
+    unsafe { windows::Win32::System::Power::GetSystemPowerStatus(&mut s) }.ok()?;
+    Some(PowerStatus {
+        // 0 = on battery, 1 = plugged in, 255 = unknown.
+        on_battery: s.ACLineStatus == 0,
+        battery_saver: s.SystemStatusFlag == 1,
+        // 255 = unknown; 128 in BatteryFlag means there is no battery.
+        battery_percent: (s.BatteryLifePercent <= 100 && s.BatteryFlag & 128 == 0)
+            .then_some(s.BatteryLifePercent),
+    })
+}
+
+/// Milliseconds since Windows started.
+pub fn uptime_ms() -> u64 {
+    // SAFETY: takes no arguments and reads a counter.
+    unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }
+}
+
 /// Whether Windows apps should use the dark theme, from the user's Personalization setting.
 /// `None` if the setting cannot be read.
 pub fn apps_use_dark_theme() -> Option<bool> {
@@ -184,6 +214,15 @@ pub fn windows_dir() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn power_and_uptime_read_sensibly() {
+        // Read-only.
+        if let Some(p) = power_status() {
+            assert!(p.battery_percent.is_none_or(|b| b <= 100));
+        }
+        assert!(uptime_ms() > 0);
+    }
 
     #[test]
     fn local_time_is_within_a_day_of_utc() {

@@ -1,4 +1,5 @@
-//! GPU numbers from the Windows performance counters. Works without admin rights.
+//! GPU numbers and the CPU's speed from the Windows performance counters. Works without
+//! admin rights.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +15,7 @@ pub struct Devices {
     query: Option<Query>,
     gpu_engine: Option<CounterId>,
     gpu_memory: Option<CounterId>,
+    cpu_speed: Option<CounterId>,
 }
 
 impl Default for Devices {
@@ -29,6 +31,7 @@ impl Devices {
         let mut add = |path: &str| query.as_mut().and_then(|q| q.add(path));
         let gpu_engine = add(r"\GPU Engine(*)\Utilization Percentage");
         let gpu_memory = add(r"\GPU Adapter Memory(*)\Dedicated Usage");
+        let cpu_speed = add(r"\Processor Information(_Total)\% Processor Performance");
         if let Some(q) = &query {
             // Rate counters need a first reading to compare the next one with.
             q.collect();
@@ -37,6 +40,7 @@ impl Devices {
             query,
             gpu_engine,
             gpu_memory,
+            cpu_speed,
         }
     }
 
@@ -56,6 +60,13 @@ impl Devices {
         }
         if let Some(id) = self.gpu_memory {
             out.gpu_dedicated_bytes = q.values(id).iter().map(|(_, v)| v.max(0.0) as u64).sum();
+        }
+        if let Some(id) = self.cpu_speed {
+            out.cpu_speed = q
+                .values(id)
+                .first()
+                .map(|(_, v)| *v)
+                .filter(|v| v.is_finite() && *v > 0.0);
         }
         out
     }
@@ -199,5 +210,9 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(300));
         let s = d.sample();
         assert!((0.0..=100.0).contains(&s.gpu_percent));
+        // Read-only. A PC whose counters are missing reports None instead.
+        if let Some(speed) = s.cpu_speed {
+            assert!((1.0..=400.0).contains(&speed), "{speed}");
+        }
     }
 }
