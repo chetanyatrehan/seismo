@@ -22,7 +22,8 @@ cargo build
 | `crates/seismo-history/` | The Rewind store: files, minute summaries, retention and spike events. No `unsafe` and no dependencies |
 | `crates/seismo-diagnose/` | The "Why is my PC slow?" rules, as pure functions |
 | `crates/seismo-app/` | The UI and the `seismo.exe` binary |
-| `scripts/` | Dependency checks and the benchmark (`bench.ps1`); later, the installer scripts |
+| `scripts/` | Dependency checks, the benchmark (`bench.ps1`), packaging (`package.ps1`, `third-party-notices.ps1`, `get-nsis.ps1`) and release notes |
+| `packaging/` | The NSIS installer script and the portable zip's README |
 
 ## Commands
 
@@ -34,6 +35,7 @@ cargo build
 | `cargo fmt --all` | Formats the code |
 | `cargo deny check` | Checks licenses, advisories, banned crates and sources (install with `cargo install cargo-deny --version 0.22.0 --locked`) |
 | `pwsh scripts/check-dependency-age.ps1` | Checks that every locked crate is at least 14 days old |
+| `pwsh scripts/package.ps1` | Builds the installer, the portable zip and `SHA256SUMS.txt` into `dist\` (downloads NSIS into `tools\` the first time) |
 
 The scripts also run in Windows PowerShell 5.1: `powershell -ExecutionPolicy Bypass -File scripts/check-dependency-age.ps1`.
 
@@ -51,6 +53,18 @@ These environment variables help when testing and measuring:
 | `SEISMO_PALETTE` | Opens the command palette with this text typed, for screenshots |
 | `SEISMO_BOOTS_FILE` | Saves the starts of Windows to this file instead of `%LOCALAPPDATA%\Seismo\boots.txt` |
 | `SEISMO_STARTUP_LOG` | Writes start-up milestones, in ms, to this file |
+| `SEISMO_CONTRAST` | `dark` or `light` imitates a Windows contrast theme (Aquatic or Desert colours), for screenshots without changing Windows' settings |
+
+Building needs the Windows 10/11 SDK's `rc.exe` (installed with the Visual Studio C++ build tools), which gives `seismo.exe` its icon, version information and manifest. Set `RC` to its path if the build cannot find it. Packaging also needs the `rust-docs` component (`rustup component add rust-docs`) for the standard library's notices.
+
+## Releasing
+
+Only the maintainer releases, and nothing is published without a review:
+
+1. Set the version in `Cargo.toml` (`[workspace.package]`) and add a `## <version> - <date>` section to `CHANGELOG.md`.
+2. Run `scripts/package.ps1` and try both files: install, upgrade over the last version while it runs, uninstall, and the zip.
+3. Commit, then push a tag `v<version>`. The release workflow builds both files from the tag on a clean checkout and creates a draft release.
+4. Read the draft, check its files and checksums, and publish it.
 
 ## Unsafe code
 

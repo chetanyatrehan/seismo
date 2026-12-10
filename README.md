@@ -2,7 +2,7 @@
 
 An open-source task manager for Windows that opens instantly, uses very little memory, and can tell you what slowed your PC down, even after it happened.
 
-> **Status: early development.** The live view, Rewind, the Startup page, "Why is my PC slow?" and the command palette work (milestones M1 to M5). There is nothing to download yet. Progress is tracked in [ROADMAP.md](ROADMAP.md).
+> **Status: getting ready for 1.0.** The live view, Rewind, the Startup page, "Why is my PC slow?" and the command palette work (milestones M1 to M5). M6, the release, is under way: the installer and the portable zip are built and tested, but nothing has been published yet. Progress is tracked in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -13,11 +13,17 @@ An open-source task manager for Windows that opens instantly, uses very little m
 - **"Why is my PC slow?"** A plain answer from fixed rules, checked every second: the CPU busy and who uses it, one app holding the CPU for minutes, memory nearly full and who holds it, browsers with many processes, the CPU slowed down on battery or when hot, a busy GPU, and Windows' own work (Windows Update, Defender, Search) named as such. Each answer names the apps involved with a button to show them in the live view, lists what was checked, and links the spikes Rewind recorded. No AI and no internet.
 - **Alerts.** A quiet Windows notification when an app uses a lot of CPU for a while, memory is nearly full, the GPU stays busy or the CPU is slowed down. Off by default, with thresholds to choose, at most once every 30 minutes per cause, and silent during Do not disturb.
 - **Keyboard first.** Ctrl+K opens the command palette from any page: type a few letters to go to a page, show or end an app, jump to a spike in Rewind, or change a setting. Press / to filter the live view, the arrow keys to move, Enter for details and Del to end the selected app.
+- **Accessible.** Follows Windows' contrast themes, animation settings, light or dark app theme and display scale up to 200%. Every control works with the keyboard and has a name for screen readers. See [accessibility](docs/accessibility.md).
 - **Safe by default.** Protected system processes cannot be ended by accident, and Seismo checks that a process is still the same one before ending it, because Windows reuses process IDs. Seismo runs without admin rights.
 
-## What it will do
+## Install
 
-- **A release.** A per-user installer and a portable zip on GitHub Releases, after a design and accessibility pass (milestone M6).
+Seismo will be published on [GitHub Releases](https://github.com/chetanyatrehan/seismo/releases) as two files, for Windows 10 and 11 (64-bit):
+
+- **`Seismo-<version>-x64-setup.exe`** installs Seismo for you only, without admin rights, with a Start menu shortcut. Remove it from Settings, Apps; the uninstaller asks whether to keep your history.
+- **`Seismo-<version>-x64-portable.zip`** needs no install: unzip it anywhere and open `seismo.exe`.
+
+Each release lists the SHA-256 checksum of both files. Seismo is not code-signed yet, so Windows may show "Windows protected your PC" the first time: click **More info**, then **Run anyway**. See [code signing](docs/code-signing.md) and [how releases are built](docs/decisions/0006-release.md).
 
 ## Performance budget
 

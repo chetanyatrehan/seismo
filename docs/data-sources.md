@@ -28,6 +28,8 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | CPU speed | PDH `\Processor Information(_Total)\% Processor Performance`: the speed as a share of the normal (base) speed | **Yes** | Used since M4 to tell when Windows or the firmware slows the CPU down. Over 100% with turbo. |
 | Power source | `GetSystemPowerStatus`: on battery, battery saver | **Yes** | Used since M4 to explain a slowed CPU. |
 | Uptime | `GetTickCount64` | **Yes** | Used since M4 for "Windows just started". |
+| High contrast and its colours, animation effects | `SystemParametersInfoW` (`SPI_GETHIGHCONTRAST`, `SPI_GETCLIENTAREAANIMATION`), `GetSysColor` | **Yes** | Used since M6, checked every second, to follow Windows' accessibility settings. |
+| The screen's work area and scale | `MonitorFromPoint`, `GetMonitorInfoW`, `GetDpiForMonitor` | **Yes** | Used since M6 to open the first window where it fits. |
 | CPU temperature | WMI `MSAcpi_ThermalZoneTemperature` | **No: "Access denied"** | Not used. Seismo names heat only as a possible cause. |
 
 ## Data that needs admin

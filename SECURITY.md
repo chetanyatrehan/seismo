@@ -28,4 +28,8 @@ You should get a reply within 7 days.
 
 ## Release files
 
-Releases will include a SHA-256 checksum for every file. Until Seismo is code-signed, Windows SmartScreen may warn when you run the installer. Compare the checksum with the one on the release page before running it.
+- Both files of a release, the installer and the portable zip, are built by the release workflow (`.github/workflows/release.yml`) from the tagged source on GitHub's Windows runners, with no build cache, and published as a draft first for review.
+- `SHA256SUMS.txt` and the release page list the SHA-256 of each file. In PowerShell: `Get-FileHash .\Seismo-<version>-x64-setup.exe`.
+- Once the repository is public, each file also has a build attestation: `gh attestation verify <file> --repo chetanyatrehan/seismo` shows the workflow run and commit it came from.
+- The installer installs for the current user only and never asks for admin rights. The uninstaller removes what the installer added, offers to undo delayed startup apps, and asks before deleting history and settings.
+- The files are not code-signed yet, so Windows SmartScreen may warn on the first run. See [docs/code-signing.md](docs/code-signing.md).

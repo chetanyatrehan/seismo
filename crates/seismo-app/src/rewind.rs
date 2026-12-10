@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn the_ruler_marks_round_local_times() {
-        // UTC+5:30, like India.
+        // UTC+5:30, a zone half an hour off the hour.
         let offset = |_: Millis| 5 * HOUR + 30 * MINUTE;
         // From 10:07 UTC (15:37 local) for one hour.
         let from = 10 * HOUR + 7 * MINUTE;

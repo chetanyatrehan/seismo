@@ -8,6 +8,11 @@ Nothing has been released yet.
 
 ### Added
 
+- A per-user installer and a portable zip (M6), built by `scripts/package.ps1` and by a release workflow that creates a draft release from a version tag. The installer needs no admin rights, closes a running Seismo so its history is written, and its uninstaller offers to undo delayed startup apps and to keep the history. Both come with `THIRD-PARTY-NOTICES.txt` and SHA-256 checksums.
+- `seismo.exe` has its icon, version information and an application manifest (M6).
+- Settings has an About section with the version, the licenses and About Slint (M6).
+- Accessibility (M6): Windows contrast themes, animation effects off, a live change of the Windows app theme, keyboard focus for every choice, clearer screen reader text, and a first window that fits the screen at any display scale.
+- The live view's column widths are remembered (M6).
 - The command palette (M5): Ctrl+K from any page to go to a page, show or end an app, open a Rewind span or spike, switch the look, the graphs or the alerts, refresh the startup list, delete history or quit, with matching that finds letters in order.
 - "Why is my PC slow?" (M4): eight fixed rules over the last 10 minutes (CPU busy, an app holding the CPU, memory or commit nearly full, browsers with many processes, the CPU slowed down, a busy GPU, Windows' own background work, a fresh start), each with the apps involved, what was checked, and the spikes Rewind recorded.
 - Alerts (M4): off by default; an app using a lot of CPU, memory nearly full, a busy GPU, or a slowed CPU, with thresholds to choose, quiet for 30 minutes per cause, and a click opens the answer.
