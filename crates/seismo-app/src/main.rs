@@ -18,6 +18,7 @@ mod settings;
 mod startup_page;
 mod startup_view;
 mod view;
+mod why_page;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -46,9 +47,13 @@ use slint::{
 
 use recording::Recorder;
 use rewind_page::RewindView;
-use settings::{RETENTION_CHOICES, Settings, ThemeChoice};
+use settings::{
+    ALERT_CPU_MINUTES, ALERT_CPU_PERCENTS, ALERT_MEMORY_PERCENTS, RETENTION_CHOICES, Settings,
+    ThemeChoice,
+};
 use startup_page::StartupPage;
 use view::{Context, RowModel, Trace};
+use why_page::WhyPage;
 
 /// Rust code generated from `ui/*.slint` by `build.rs`. It is not written by hand, so the
 /// workspace lints that guard hand-written code do not apply to it.
@@ -99,6 +104,7 @@ struct State {
     recorder: Recorder,
     rewind: RewindView,
     startup: StartupPage,
+    why: WhyPage,
     /// The notification area icon, while Seismo has one.
     tray: Option<Tray>,
     /// Started by Windows at sign-in (`--background`), without a window.
@@ -139,6 +145,7 @@ impl State {
             recorder: Recorder::default(),
             rewind: RewindView::new(),
             startup: StartupPage::new(),
+            why: WhyPage::new(),
             tray: None,
             background,
         }
@@ -198,6 +205,85 @@ impl State {
         self.recorder.record(&self.all_groups, totals);
     }
 
+    /// Gives the latest sample to the rules, and shows the alerts they raise.
+    fn diagnose(&mut self, ui: &MainWindow) {
+        // The first sample has no rates yet.
+        let Some(current) = &self.current else { return };
+        if self.previous.is_none() {
+            return;
+        }
+        let sample = why_page::sample(&why_page::Inputs {
+            time: seismo_history::time::now(),
+            groups: &self.all_groups,
+            cpu: self.cpu.last() as f32,
+            logical_cpus: current.logical_cpus,
+            memory_used: self.memory.used(),
+            memory_total: self.memory.total,
+            commit_used: self.memory.commit_used,
+            commit_limit: self.memory.commit_limit,
+            gpu: self.gpu.last() as f32,
+            cpu_speed: current.devices.cpu_speed,
+            power: seismo_collect::system::power_status(),
+            uptime: seismo_collect::system::uptime_ms(),
+        });
+        let alerts = self.why.push(sample, &alert_settings(&self.settings));
+        if alerts.is_empty() {
+            return;
+        }
+        if let Some(tray) = &self.tray {
+            for a in &alerts {
+                tray.notify(&a.title, &a.text);
+            }
+        }
+        if ui.get_page() == Page::Alerts && ui.window().is_visible() {
+            self.why.render_log(ui);
+        }
+    }
+
+    fn render_why(&mut self, ui: &MainWindow) {
+        let events = self
+            .recorder
+            .store()
+            .map(seismo_history::Store::events)
+            .unwrap_or_default();
+        let groups = &self.all_groups;
+        let paths = |id: &str| {
+            groups
+                .iter()
+                .find(|g| g.id == id)
+                .and_then(|g| g.members.iter().find_map(|m| m.path.clone()))
+        };
+        let icons = &mut self.icons;
+        let mut budget = ICONS_PER_UPDATE;
+        let mut lookup = |path: &str| cached_icon(icons, path, &mut budget);
+        self.why.render(ui, events, &mut lookup, &paths);
+    }
+
+    /// Shows an app in the live view: selected, and scrolled into view.
+    fn show_in_live(&mut self, ui: &MainWindow, id: &str) {
+        self.filter.clear();
+        ui.invoke_clear_filter();
+        self.selected = id.to_string();
+        ui.set_page(Page::Live);
+        self.render(ui);
+        if let Some(slot) = self.layout.iter().find(|s| s.id == id) {
+            ui.invoke_ensure_row_visible(slot.top, slot.bottom);
+        }
+    }
+
+    /// The note under the Alerts page's switches.
+    fn alert_note(&self) -> String {
+        if !self.settings.alerts_on {
+            String::new()
+        } else if !self.has_tray_icon() {
+            "Seismo shows alerts from its icon next to the clock, which is not there right now. They will start when it is.".into()
+        } else if !self.settings.keep_in_tray {
+            "Alerts work while Seismo runs. Turn on \"Keep recording when the window is closed\" in Settings to get them with the window closed too.".into()
+        } else {
+            "Alerts work while Seismo runs, also with the window closed.".into()
+        }
+    }
+
     /// One second: sample, label, record, and update what is on screen.
     fn tick(&mut self, ui: &MainWindow) {
         self.sample();
@@ -206,6 +292,7 @@ impl State {
         }
         self.regroup();
         self.record();
+        self.diagnose(ui);
         // If the icon could not be added (the taskbar was not ready at sign-in), try again.
         self.update_tray();
         self.update_ui(ui);
@@ -225,6 +312,15 @@ impl State {
             Page::Settings => {
                 self.render_status(ui);
                 ui.set_history_note(self.recorder.note(self.settings.record_history).into());
+            }
+            Page::Why => {
+                self.render_status(ui);
+                self.render_why(ui);
+            }
+            Page::Alerts => {
+                self.render_status(ui);
+                self.why.render_log(ui);
+                ui.set_alert_note(self.alert_note().into());
             }
             Page::Startup => {
                 self.render_status(ui);
@@ -349,6 +445,8 @@ impl State {
                 ),
                 (_, None, None) => "Opening the history…".to_string(),
             }
+        } else if ui.get_page() == Page::Why {
+            "Each answer comes from a fixed rule; nothing is sent anywhere.".to_string()
         } else if ui.get_page() == Page::Startup {
             "Turning an entry off or delaying it can be undone here at any time.".to_string()
         } else {
@@ -750,7 +848,8 @@ impl State {
 
     /// Shows the icon when Seismo should have one, and removes it otherwise.
     fn update_tray(&mut self) {
-        let want = self.keeps_running();
+        // Alerts are shown from the icon, so it stays while they are on.
+        let want = self.keeps_running() || self.settings.alerts_on;
         if let Some(tray) = &mut self.tray {
             if want {
                 let _ = tray.show();
@@ -877,6 +976,46 @@ fn apply_theme(ui: &MainWindow, choice: ThemeChoice) {
     );
 }
 
+/// The rules' alert settings from the saved settings.
+fn alert_settings(s: &Settings) -> seismo_diagnose::AlertSettings {
+    seismo_diagnose::AlertSettings {
+        on: s.alerts_on,
+        cpu: s.alert_cpu,
+        cpu_percent: s.alert_cpu_percent as f32,
+        cpu_minutes: s.alert_cpu_minutes,
+        memory: s.alert_memory,
+        memory_percent: s.alert_memory_percent as f32,
+        gpu: s.alert_gpu,
+        slowed: s.alert_slowed,
+    }
+}
+
+/// Puts the saved alert settings on the Alerts page.
+fn show_alert_settings(ui: &MainWindow, s: &Settings) {
+    let index = |choices: &[u32], v: u32| choices.iter().position(|c| *c == v).unwrap_or(1) as i32;
+    ui.set_alerts_on(s.alerts_on);
+    ui.set_alert_cpu(s.alert_cpu);
+    ui.set_alert_cpu_percent(index(&ALERT_CPU_PERCENTS, s.alert_cpu_percent));
+    ui.set_alert_cpu_minutes(index(&ALERT_CPU_MINUTES, s.alert_cpu_minutes));
+    ui.set_alert_memory(s.alert_memory);
+    ui.set_alert_memory_percent(index(&ALERT_MEMORY_PERCENTS, s.alert_memory_percent));
+    ui.set_alert_gpu(s.alert_gpu);
+    ui.set_alert_slowed(s.alert_slowed);
+}
+
+/// Reads the Alerts page into the settings.
+fn read_alert_settings(ui: &MainWindow, s: &mut Settings) {
+    let pick = |choices: &[u32], i: i32| choices[(i.max(0) as usize).min(choices.len() - 1)];
+    s.alerts_on = ui.get_alerts_on();
+    s.alert_cpu = ui.get_alert_cpu();
+    s.alert_cpu_percent = pick(&ALERT_CPU_PERCENTS, ui.get_alert_cpu_percent());
+    s.alert_cpu_minutes = pick(&ALERT_CPU_MINUTES, ui.get_alert_cpu_minutes());
+    s.alert_memory = ui.get_alert_memory();
+    s.alert_memory_percent = pick(&ALERT_MEMORY_PERCENTS, ui.get_alert_memory_percent());
+    s.alert_gpu = ui.get_alert_gpu();
+    s.alert_slowed = ui.get_alert_slowed();
+}
+
 /// Shows the window (it may be hidden in the notification area) and brings it forward.
 fn show_window(ui: &MainWindow, state: &Rc<RefCell<State>>) {
     let _ = ui.show();
@@ -949,6 +1088,7 @@ fn main() -> Result<(), slint::PlatformError> {
     );
     ui.set_keep_in_tray(saved.keep_in_tray);
     ui.set_start_with_windows(autostart::current().is_some());
+    show_alert_settings(&ui, &saved);
     let theme = match std::env::var("SEISMO_THEME").as_deref() {
         Ok("light") => ThemeChoice::Light,
         Ok("dark") => ThemeChoice::Dark,
@@ -959,6 +1099,8 @@ fn main() -> Result<(), slint::PlatformError> {
     match std::env::var("SEISMO_PAGE").as_deref() {
         Ok("rewind") => ui.set_page(Page::Rewind),
         Ok("settings") => ui.set_page(Page::Settings),
+        Ok("why") => ui.set_page(Page::Why),
+        Ok("alerts") => ui.set_page(Page::Alerts),
         Ok("startup") => {
             ui.set_page(Page::Startup);
             ui.invoke_page_changed();
@@ -974,6 +1116,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_details(ModelRc::from(s.details.clone()));
         s.rewind.bind(&ui);
         s.startup.bind(&ui);
+        s.why.bind(&ui);
     }
     // The first frame shows real rows: one sample now, rates from the next one.
     {
@@ -1032,6 +1175,10 @@ fn main() -> Result<(), slint::PlatformError> {
                         TrayEvent::Quit => {
                             st.borrow_mut().shut_down();
                             let _ = slint::quit_event_loop();
+                        }
+                        TrayEvent::NotificationClicked => {
+                            show_window(&ui, &st);
+                            ui.set_page(Page::Why);
                         }
                         TrayEvent::EndSession => {}
                     }
@@ -1183,6 +1330,39 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let weak = ui.as_weak();
     let st = state.clone();
+    ui.on_why_show(move |id| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().show_in_live(&ui, &id);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_why_open_event(move |i| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            if let Some(e) = s.why.earlier_event(i.max(0) as usize).cloned() {
+                s.rewind.show_event(e.start, e.metric);
+                drop(s);
+                ui.set_page(Page::Rewind);
+            }
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
+    ui.on_alerts_changed(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = st.borrow_mut();
+            read_alert_settings(&ui, &mut s.settings);
+            s.settings.save();
+            s.update_tray();
+            ui.set_alert_note(s.alert_note().into());
+        }
+    });
+
+    let weak = ui.as_weak();
+    let st = state.clone();
     ui.on_startup_step(move |direction| {
         if let Some(ui) = weak.upgrade() {
             let mut s = st.borrow_mut();
@@ -1208,6 +1388,9 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut s = st.borrow_mut();
             if ui.get_page() == Page::Startup {
                 s.startup.opened();
+            }
+            if ui.get_page() == Page::Why {
+                s.why.invalidate();
             }
             s.update_ui(&ui);
         }

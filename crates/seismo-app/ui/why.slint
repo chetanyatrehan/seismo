@@ -1,0 +1,339 @@
+import { Theme, Label, Num } from "theme.slint";
+import { Btn, Switch, Choice } from "controls.slint";
+
+// An app named in a finding.
+export struct FindingAppData {
+    id: string,
+    title: string,
+    value: string,
+    icon: image,
+    has-icon: bool,
+}
+
+export struct FindingData {
+    // 0 worth knowing, 1 slows the PC down, 2 slows it down a lot.
+    severity: int,
+    title: string,
+    detail: string,
+    apps: [FindingAppData],
+}
+
+// One line of "What Seismo checked".
+export struct CheckData {
+    label: string,
+    value: string,
+    ok: bool,
+}
+
+// A spike Rewind recorded.
+export struct EarlierData {
+    when: string,
+    title: string,
+    detail: string,
+    duration: string,
+}
+
+// An alert that was shown.
+export struct AlertLogData {
+    when: string,
+    title: string,
+    text: string,
+}
+
+component Panel inherits Rectangle {
+    background: Theme.sheet;
+    border-width: 1px;
+    border-color: Theme.rule-strong;
+    border-radius: 4px;
+    clip: true;
+}
+
+component FindingCard inherits Panel {
+    in property <FindingData> data;
+    callback show(string);
+    accessible-role: groupbox;
+    accessible-label: root.data.title;
+    // The severity mark on the left: red ink for problems, amber for warnings, grey for
+    // things worth knowing.
+    Rectangle {
+        x: 0;
+        width: 4px;
+        background: root.data.severity == 2 ? Theme.red : root.data.severity == 1 ? Theme.heat-high : Theme.rule-strong;
+    }
+    VerticalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 4px;
+        Text {
+            text: root.data.title;
+            font-weight: 600;
+            font-size: 14px;
+            color: Theme.ink;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.data.detail;
+            color: Theme.ink-2;
+            wrap: word-wrap;
+        }
+        for a in root.data.apps: HorizontalLayout {
+            height: 30px;
+            spacing: 8px;
+            Rectangle {
+                width: 16px;
+                Image { source: a.icon; width: 16px; height: 16px; visible: a.has-icon; }
+                Image { source: @image-url("icons/browser.svg"); width: 16px; colorize: Theme.ink-2; visible: !a.has-icon; }
+            }
+            Text { text: a.title; color: Theme.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Num { text: a.value; font-family: Theme.mono; font-size: 12px; color: Theme.ink-2; width: 80px; horizontal-alignment: right; vertical-alignment: center; }
+            Btn {
+                y: 2px;
+                height: 26px;
+                min-width: 108px;
+                text: "Show in Live";
+                clicked => { root.show(a.id); }
+            }
+        }
+    }
+}
+
+// The "Why is my PC slow?" page.
+export component WhyPage inherits Rectangle {
+    in property <string> verdict;
+    in property <bool> calm;
+    in property <string> checked-at;
+    in property <[FindingData]> findings;
+    in property <[CheckData]> checks;
+    in property <[EarlierData]> earlier;
+    callback show(string);
+    callback open-event(int);
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: max(self.height, page.preferred-height);
+        page := VerticalLayout {
+            width: parent.width;
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-top: 12px;
+            padding-bottom: 14px;
+            spacing: 12px;
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: 14px;
+                height: 32px;
+                Text { text: "Why is my PC slow?"; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                Num { text: "checked at " + root.checked-at + " · every second · no AI, no internet"; font-size: 12px; color: Theme.ink-2; }
+            }
+
+            Text {
+                text: root.verdict;
+                font-family: Theme.display;
+                font-size: 17px;
+                font-weight: 600;
+                color: root.calm ? Theme.ink : Theme.red;
+                wrap: word-wrap;
+            }
+
+            for f in root.findings: FindingCard {
+                data: f;
+                show(id) => { root.show(id); }
+            }
+
+            Label { text: "WHAT SEISMO CHECKED"; }
+            Panel {
+                VerticalLayout {
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    for c in root.checks: HorizontalLayout {
+                        height: 28px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        Text {
+                            width: 14px;
+                            text: c.ok ? "✓" : "!";
+                            color: c.ok ? Theme.gpu : Theme.red;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        Text { width: 210px; text: c.label; color: Theme.ink; vertical-alignment: center; }
+                        Num { text: c.value; font-size: 12.5px; color: Theme.ink-2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                }
+            }
+
+            Label { text: "EARLIER · SPIKES REWIND RECORDED IN THE LAST 24 HOURS"; }
+            Panel {
+                VerticalLayout {
+                    if root.earlier.length == 0: HorizontalLayout {
+                        padding: 12px;
+                        Text {
+                            text: "None. Rewind marks a spike when CPU, memory or GPU stays at 90% or more for 30 seconds.";
+                            color: Theme.ink-2;
+                            wrap: word-wrap;
+                        }
+                    }
+                    for e[i] in root.earlier: HorizontalLayout {
+                        height: 34px;
+                        padding-left: 14px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Num { width: 130px; text: e.when; font-family: Theme.mono; font-size: 12px; color: Theme.ink-2; vertical-alignment: center; }
+                        Text { text: e.title; font-weight: 600; color: Theme.ink; vertical-alignment: center; }
+                        Text { text: e.detail; color: Theme.ink-2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        Num { text: e.duration; font-family: Theme.mono; font-size: 12px; color: Theme.ink-2; vertical-alignment: center; }
+                        Btn { y: 4px; height: 26px; min-width: 120px; text: "Open in Rewind"; clicked => { root.open-event(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A labelled row of the Alerts page: a switch, an explanation, and optional choices.
+component AlertRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> text;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    spacing: 16px;
+    opacity: root.enabled ? 1 : 0.5;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.title; color: Theme.ink; font-weight: 600; }
+        Text { text: root.text; color: Theme.ink-2; wrap: word-wrap; }
+    }
+    @children
+    Switch {
+        on: root.on;
+        label: root.title;
+        toggled(v) => { root.toggled(v); }
+    }
+}
+
+// The Alerts page.
+export component AlertsPage inherits Rectangle {
+    in-out property <bool> alerts-on;
+    in-out property <bool> cpu;
+    // 0 = 10%, 1 = 25%, 2 = 50%.
+    in-out property <int> cpu-percent;
+    // 0 = 2 min, 1 = 5 min, 2 = 10 min.
+    in-out property <int> cpu-minutes;
+    in-out property <bool> memory;
+    // 0 = 85%, 1 = 90%, 2 = 95%.
+    in-out property <int> memory-percent;
+    in-out property <bool> gpu;
+    in-out property <bool> slowed;
+    in property <[AlertLogData]> log;
+    in property <string> note;
+    callback changed();
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: max(self.height, page.preferred-height);
+        page := VerticalLayout {
+            width: parent.width;
+            padding: 20px;
+            spacing: 14px;
+            alignment: start;
+            Text { text: "Alerts"; font-family: Theme.display; font-size: 20px; font-weight: 600; color: Theme.ink; }
+            Text {
+                text: "A quiet Windows notification when something keeps your PC busy for a while. Each one is shown at most once every 30 minutes for the same cause, never with a sound, and not while Do not disturb is on. Click a notification to see why.";
+                color: Theme.ink-2;
+                wrap: word-wrap;
+            }
+            Panel {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 16px;
+                    AlertRow {
+                        title: "Alerts";
+                        text: root.alerts-on ? "On." : "Off. Turn on to choose which alerts you get.";
+                        on: root.alerts-on;
+                        toggled(v) => { root.alerts-on = v; root.changed(); }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    AlertRow {
+                        title: "An app uses a lot of CPU";
+                        text: "When one app uses this much of the whole CPU for this long.";
+                        on: root.cpu;
+                        enabled: root.alerts-on;
+                        toggled(v) => { root.cpu = v; root.changed(); }
+                        Choice {
+                            options: ["10%", "25%", "50%"];
+                            option-width: 52px;
+                            selected: root.cpu-percent;
+                            chosen(i) => { root.cpu-percent = i; root.changed(); }
+                        }
+                        Choice {
+                            options: ["2 min", "5 min", "10 min"];
+                            option-width: 60px;
+                            selected: root.cpu-minutes;
+                            chosen(i) => { root.cpu-minutes = i; root.changed(); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    AlertRow {
+                        title: "Memory nearly full";
+                        text: "When this much memory stays in use for a minute.";
+                        on: root.memory;
+                        enabled: root.alerts-on;
+                        toggled(v) => { root.memory = v; root.changed(); }
+                        Choice {
+                            options: ["85%", "90%", "95%"];
+                            option-width: 52px;
+                            selected: root.memory-percent;
+                            chosen(i) => { root.memory-percent = i; root.changed(); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    AlertRow {
+                        title: "GPU busy";
+                        text: "When the GPU stays at 90% or more for 5 minutes.";
+                        on: root.gpu;
+                        enabled: root.alerts-on;
+                        toggled(v) => { root.gpu = v; root.changed(); }
+                    }
+                    Rectangle { height: 1px; background: Theme.rule; }
+                    AlertRow {
+                        title: "CPU slowed down";
+                        text: "When the CPU runs well under its normal speed while busy, for example on battery or when the PC is hot.";
+                        on: root.slowed;
+                        enabled: root.alerts-on;
+                        toggled(v) => { root.slowed = v; root.changed(); }
+                    }
+                }
+            }
+            if root.note != "": Text { text: root.note; color: Theme.ink-2; wrap: word-wrap; }
+            Label { text: "ALERTS SHOWN SINCE SEISMO STARTED"; }
+            Panel {
+                VerticalLayout {
+                    if root.log.length == 0: HorizontalLayout {
+                        padding: 12px;
+                        Text { text: "None yet."; color: Theme.ink-2; }
+                    }
+                    for l in root.log: HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 7px;
+                        padding-bottom: 7px;
+                        spacing: 10px;
+                        Num { width: 130px; text: l.when; font-family: Theme.mono; font-size: 12px; color: Theme.ink-2; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: l.title; font-weight: 600; color: Theme.ink; wrap: word-wrap; }
+                            Text { text: l.text; color: Theme.ink-2; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

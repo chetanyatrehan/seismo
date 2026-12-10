@@ -5,8 +5,9 @@ import { AppTable, Row, Column } from "table.slint";
 import { Btn, ConfirmDialog, Switch, Choice } from "controls.slint";
 import { RewindPage, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow } from "rewind.slint";
 import { StartupPage, FigureData, BarData, EntryData } from "startup.slint";
+import { WhyPage, AlertsPage, FindingData, FindingAppData, CheckData, EarlierData, AlertLogData } from "why.slint";
 
-export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow, FigureData, BarData, EntryData }
+export { Row, Column, Page, Theme, ChannelData, GapData, MarkData, PickData, EventRow, MomentRow, FigureData, BarData, EntryData, FindingData, FindingAppData, CheckData, EarlierData, AlertLogData }
 
 // One labelled value in the details pane.
 export struct Field {
@@ -190,6 +191,32 @@ export component MainWindow inherits Window {
     callback startup-act(string, string);
     callback startup-refresh();
 
+    // Why is my PC slow?
+    in property <string> why-verdict;
+    in property <bool> why-calm: true;
+    in property <string> why-checked-at;
+    in property <[FindingData]> why-findings;
+    in property <[CheckData]> why-checks;
+    in property <[EarlierData]> why-earlier;
+    // Show an app (by row ID) in the live view.
+    callback why-show(string);
+    // Open the n-th spike under "Earlier" in Rewind.
+    callback why-open-event(int);
+
+    // Alerts.
+    in-out property <bool> alerts-on;
+    in-out property <bool> alert-cpu: true;
+    in-out property <int> alert-cpu-percent: 1;
+    in-out property <int> alert-cpu-minutes: 1;
+    in-out property <bool> alert-memory: true;
+    in-out property <int> alert-memory-percent: 1;
+    in-out property <bool> alert-gpu: true;
+    in-out property <bool> alert-slowed: true;
+    in property <[AlertLogData]> alert-log;
+    in property <int> alert-count;
+    in property <string> alert-note;
+    callback alerts-changed();
+
     // The page changed, so Rust can fill a page as soon as it is shown.
     callback page-changed();
     changed page => { root.page-changed(); }
@@ -211,6 +238,10 @@ export component MainWindow inherits Window {
     callback move-selection(int);
     // A right-click menu command for a row, for example ("app:chrome.exe", "end").
     callback menu(string, string);
+
+    public function clear-filter() {
+        filter.clear();
+    }
 
     public function ensure-row-visible(top: length, bottom: length) {
         table.scroll-to-rows(top, bottom);
@@ -305,6 +336,7 @@ export component MainWindow inherits Window {
                 vertical-stretch: 1;
                 Rail {
                     page <=> root.page;
+                    alerts-on: root.alerts-on;
                     theme-toggled => {
                         root.theme-choice = Theme.dark ? "dark" : "light";
                         root.settings-changed();
@@ -468,10 +500,35 @@ export component MainWindow inherits Window {
                     act(id, action) => { root.startup-act(id, action); }
                     refresh => { root.startup-refresh(); }
                 }
-                if root.page == Page.why: Placeholder { width: parent.width; height: parent.height; title: "Why is my PC slow?"; text: "Plain-language answers from fixed rules. Coming in milestone 4."; }
+                if root.page == Page.why: WhyPage {
+                    width: parent.width;
+                    height: parent.height;
+                    verdict: root.why-verdict;
+                    calm: root.why-calm;
+                    checked-at: root.why-checked-at;
+                    findings: root.why-findings;
+                    checks: root.why-checks;
+                    earlier: root.why-earlier;
+                    show(id) => { root.why-show(id); }
+                    open-event(i) => { root.why-open-event(i); }
+                }
                 if root.page == Page.ports: Placeholder { width: parent.width; height: parent.height; title: "Ports"; text: "Which process is listening on which port. Coming in milestone 5."; }
                 if root.page == Page.services: Placeholder { width: parent.width; height: parent.height; title: "Services"; text: "Start and stop Windows services. Coming in milestone 5."; }
-                if root.page == Page.alerts: Placeholder { width: parent.width; height: parent.height; title: "Alerts"; text: "Quiet notifications when an app uses a resource for a long time. Off by default. Coming in milestone 4."; }
+                if root.page == Page.alerts: AlertsPage {
+                    width: parent.width;
+                    height: parent.height;
+                    alerts-on <=> root.alerts-on;
+                    cpu <=> root.alert-cpu;
+                    cpu-percent <=> root.alert-cpu-percent;
+                    cpu-minutes <=> root.alert-cpu-minutes;
+                    memory <=> root.alert-memory;
+                    memory-percent <=> root.alert-memory-percent;
+                    gpu <=> root.alert-gpu;
+                    slowed <=> root.alert-slowed;
+                    log: root.alert-log;
+                    note: root.alert-note;
+                    changed => { root.alerts-changed(); }
+                }
                 // Settings scroll when the window is too short for them.
                 if root.page == Page.settings: Flickable {
                     width: parent.width;

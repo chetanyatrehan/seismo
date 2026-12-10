@@ -280,16 +280,22 @@ impl RewindView {
     /// the event is older than the span shows.
     pub fn pick(&mut self, i: usize) {
         let Some(e) = self.listed.get(i) else { return };
+        let (start, metric) = (e.start, e.metric);
+        self.show_event(start, metric);
+    }
+
+    /// Shows the event that started at `start`, for example from "Why is my PC slow?".
+    pub fn show_event(&mut self, start: Millis, metric: Metric) {
         let now = seismo_history::time::now();
-        let age = now - e.start;
+        let age = now - start;
         if age > self.span_len()
             && let Some(fit) = SPANS.iter().position(|(_, len)| *len > age + 10 * MINUTE)
         {
             self.span = self.span.max(fit);
             self.span_auto = false;
         }
-        self.selected = Some((e.start, e.metric));
-        self.cursor = Some(e.start + SECOND);
+        self.selected = Some((start, metric));
+        self.cursor = Some(start + SECOND);
     }
 
     pub fn go_live(&mut self) {

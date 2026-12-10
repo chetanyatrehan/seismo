@@ -18,6 +18,10 @@ pub enum ThemeChoice {
 
 /// How long Rewind can keep history, in hours: 24 hours, 3 days or 7 days.
 pub const RETENTION_CHOICES: [u32; 3] = [24, 72, 168];
+/// The choices on the Alerts page.
+pub const ALERT_CPU_PERCENTS: [u32; 3] = [10, 25, 50];
+pub const ALERT_CPU_MINUTES: [u32; 3] = [2, 5, 10];
+pub const ALERT_MEMORY_PERCENTS: [u32; 3] = [85, 90, 95];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -32,6 +36,15 @@ pub struct Settings {
     pub keep_in_tray: bool,
     /// The one-time note that Seismo is still running in the tray has been shown.
     pub tray_note_shown: bool,
+    /// Alerts: off by default. The thresholds are one of the choices above.
+    pub alerts_on: bool,
+    pub alert_cpu: bool,
+    pub alert_cpu_percent: u32,
+    pub alert_cpu_minutes: u32,
+    pub alert_memory: bool,
+    pub alert_memory_percent: u32,
+    pub alert_gpu: bool,
+    pub alert_slowed: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +56,14 @@ impl Default for Settings {
             retention_hours: 24,
             keep_in_tray: true,
             tray_note_shown: false,
+            alerts_on: false,
+            alert_cpu: true,
+            alert_cpu_percent: 25,
+            alert_cpu_minutes: 5,
+            alert_memory: true,
+            alert_memory_percent: 90,
+            alert_gpu: true,
+            alert_slowed: true,
         }
     }
 }
@@ -62,6 +83,21 @@ impl Settings {
                 ("record_history", v) => s.record_history = bool_or(v, s.record_history),
                 ("keep_in_tray", v) => s.keep_in_tray = bool_or(v, s.keep_in_tray),
                 ("tray_note_shown", v) => s.tray_note_shown = bool_or(v, s.tray_note_shown),
+                ("alerts_on", v) => s.alerts_on = bool_or(v, s.alerts_on),
+                ("alert_cpu", v) => s.alert_cpu = bool_or(v, s.alert_cpu),
+                ("alert_memory", v) => s.alert_memory = bool_or(v, s.alert_memory),
+                ("alert_gpu", v) => s.alert_gpu = bool_or(v, s.alert_gpu),
+                ("alert_slowed", v) => s.alert_slowed = bool_or(v, s.alert_slowed),
+                ("alert_cpu_percent", v) => {
+                    s.alert_cpu_percent = choice(v, &ALERT_CPU_PERCENTS, s.alert_cpu_percent);
+                }
+                ("alert_cpu_minutes", v) => {
+                    s.alert_cpu_minutes = choice(v, &ALERT_CPU_MINUTES, s.alert_cpu_minutes);
+                }
+                ("alert_memory_percent", v) => {
+                    s.alert_memory_percent =
+                        choice(v, &ALERT_MEMORY_PERCENTS, s.alert_memory_percent);
+                }
                 ("retention_hours", v) => {
                     if let Some(h) = v.parse().ok().filter(|h| RETENTION_CHOICES.contains(h)) {
                         s.retention_hours = h;
@@ -87,6 +123,14 @@ impl Settings {
             format!("retention_hours = {}", self.retention_hours),
             format!("keep_in_tray = {}", self.keep_in_tray),
             format!("tray_note_shown = {}", self.tray_note_shown),
+            format!("alerts_on = {}", self.alerts_on),
+            format!("alert_cpu = {}", self.alert_cpu),
+            format!("alert_cpu_percent = {}", self.alert_cpu_percent),
+            format!("alert_cpu_minutes = {}", self.alert_cpu_minutes),
+            format!("alert_memory = {}", self.alert_memory),
+            format!("alert_memory_percent = {}", self.alert_memory_percent),
+            format!("alert_gpu = {}", self.alert_gpu),
+            format!("alert_slowed = {}", self.alert_slowed),
             String::new(),
         ]
         .join("\n")
@@ -115,6 +159,15 @@ impl Settings {
     }
 }
 
+/// One of `choices`, or `default` if the value is not one of them.
+fn choice(value: &str, choices: &[u32], default: u32) -> u32 {
+    value
+        .parse()
+        .ok()
+        .filter(|v| choices.contains(v))
+        .unwrap_or(default)
+}
+
 fn bool_or(value: &str, default: bool) -> bool {
     match value {
         "true" => true,
@@ -136,6 +189,14 @@ mod tests {
             retention_hours: 168,
             keep_in_tray: false,
             tray_note_shown: true,
+            alerts_on: true,
+            alert_cpu: false,
+            alert_cpu_percent: 50,
+            alert_cpu_minutes: 10,
+            alert_memory: false,
+            alert_memory_percent: 95,
+            alert_gpu: false,
+            alert_slowed: false,
         };
         assert_eq!(Settings::parse(&s.to_text()), s);
         assert_eq!(
@@ -148,7 +209,8 @@ mod tests {
     fn unknown_or_broken_lines_keep_the_defaults() {
         let s = Settings::parse(
             "theme = purple\nshow_graphs = maybe\nnot a setting\nwidth = 3\n\
-             retention_hours = 5\nretention_hours = lots\nkeep_in_tray = no",
+             retention_hours = 5\nretention_hours = lots\nkeep_in_tray = no\n\
+             alert_cpu_percent = 33\nalert_cpu_minutes = x\nalert_memory_percent = 100",
         );
         assert_eq!(s, Settings::default());
     }
@@ -161,6 +223,15 @@ mod tests {
         assert_eq!(s.retention_hours, 24);
         assert!(s.keep_in_tray);
         assert!(!s.tray_note_shown);
+        assert!(!s.alerts_on, "alerts are off by default");
+        assert_eq!(
+            (
+                s.alert_cpu_percent,
+                s.alert_cpu_minutes,
+                s.alert_memory_percent
+            ),
+            (25, 5, 90)
+        );
     }
 
     #[test]
