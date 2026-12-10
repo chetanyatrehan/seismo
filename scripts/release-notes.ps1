@@ -34,6 +34,10 @@ if ($match.Success -and $match.Groups[1].Value.Trim()) {
     throw "CHANGELOG.md has no section for $Version. Add '## $Version - <date>' before releasing."
 }
 
+# Links to files in the repository (for example docs/accessibility.md) point at this tag's
+# copy, since a release page has no folder of its own to be relative to.
+$changes = [regex]::Replace($changes, '\]\((?![a-z]+:|#)([^)]+)\)', ('](' + $base + '/blob/v' + $Version + '/$1)'))
+
 $sumLines = (Get-Content -LiteralPath $Sums) | Where-Object { $_.Trim() }
 $setup = "Seismo-$Version-x64-setup.exe"
 $zip = "Seismo-$Version-x64-portable.zip"

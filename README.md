@@ -2,7 +2,7 @@
 
 An open-source task manager for Windows that opens instantly, uses very little memory, and can tell you what slowed your PC down, even after it happened.
 
-> **Status: getting ready for 1.0.** The live view, Rewind, the Startup page, "Why is my PC slow?" and the command palette work (milestones M1 to M5). M6, the release, is under way: the installer and the portable zip are built and tested, but nothing has been published yet. Progress is tracked in [ROADMAP.md](ROADMAP.md).
+> **Status: pre-release.** 0.1.0 is the first release: the live view, Rewind, the Startup page, "Why is my PC slow?", alerts and the command palette all work. Before 1.0.0 come the website, the repository going public and code signing. Progress is tracked in [ROADMAP.md](ROADMAP.md); changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## What it does
 
@@ -18,7 +18,7 @@ An open-source task manager for Windows that opens instantly, uses very little m
 
 ## Install
 
-Seismo will be published on [GitHub Releases](https://github.com/chetanyatrehan/seismo/releases) as two files, for Windows 10 and 11 (64-bit):
+Download the latest release from [GitHub Releases](https://github.com/chetanyatrehan/seismo/releases). Each release has two files, for Windows 10 and 11 (64-bit):
 
 - **`Seismo-<version>-x64-setup.exe`** installs Seismo for you only, without admin rights, with a Start menu shortcut. Remove it from Settings, Apps; the uninstaller asks whether to keep your history.
 - **`Seismo-<version>-x64-portable.zip`** needs no install: unzip it anywhere and open `seismo.exe`.
@@ -27,19 +27,19 @@ Each release lists the SHA-256 checksum of both files. Seismo is not code-signed
 
 ## Performance budget
 
-Measured at the end of M4 with `scripts/bench.ps1` on a release build, with history recording and the "Why is my PC slow?" rules running: the median of 10 starts, then a minute idle.
+Measured for 0.1.0 with `scripts/bench.ps1` on the release build, with history recording and the "Why is my PC slow?" rules running: the median of 10 starts, then a minute idle.
 
-| Metric | Target | M4 result |
+| Metric | Target | 0.1.0 result |
 | --- | --- | --- |
-| First frame drawn | under 200 ms | **138 ms** |
+| First frame drawn | under 200 ms | **143 ms** |
 | Memory with history recording | under 30 MB | **15 MB** private working set with the window open; **8.5 MB** in the notification area |
-| CPU while idle, sampling every second | under 0.5% | **0.12%** of all CPUs with the window open; **0.04%** in the notification area |
+| CPU while idle, sampling every second | under 0.5% | **0.14%** of all CPUs with the window open; **0.06%** in the notification area |
 | History on disk | small and capped | About 1.2 MB per hour of one-second detail, kept for 2 hours, and about 0.5 MB per day of minute summaries; never more than 64 MB |
-| Exe size | | 12.2 MB, one file |
+| Download | | 5.2 MB installer, 6.3 MB portable zip; `seismo.exe` is 12.7 MB, one file |
 
-"First frame drawn" is when Seismo's window has its first full frame with real data. The window is fully on screen at about 300 ms, because Windows 11 plays a 100 to 150 ms opening animation for every app; an empty window measured the same way takes about 220 ms.
+"First frame drawn" is when Seismo's window has its first full frame with real data. Windows 11 also plays a short opening animation for every app, so the window is fully on screen a little later.
 
-Measured on a mid-range Windows 11 laptop with a normal set of apps running. The Startup page reads its data on a background thread only when it is opened, so it adds nothing to start-up time or idle use. The rules behind "Why is my PC slow?" run every second and take well under a millisecond.
+Measured on a mid-range Windows 11 laptop, plugged in, with a normal set of apps running. The Startup page reads its data on a background thread only when it is opened, so it adds nothing to start-up time or idle use. The rules behind "Why is my PC slow?" run every second and take well under a millisecond.
 
 ## Privacy
 

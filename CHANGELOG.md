@@ -4,32 +4,48 @@ All notable changes to Seismo are listed here. The format follows [Keep a Change
 
 ## Unreleased
 
-Nothing has been released yet.
+Nothing yet.
+
+## 0.1.0 - 2026-12-10
+
+The first pre-release: everything planned for 1.0.0 is in it. Before 1.0.0 come the website, the repository going public and code signing.
 
 ### Added
 
-- A per-user installer and a portable zip (M6), built by `scripts/package.ps1` and by a release workflow that creates a draft release from a version tag. The installer needs no admin rights, closes a running Seismo so its history is written, and its uninstaller offers to undo delayed startup apps and to keep the history. Both come with `THIRD-PARTY-NOTICES.txt` and SHA-256 checksums.
-- `seismo.exe` has its icon, version information and an application manifest (M6).
-- Settings has an About section with the version, the licenses and About Slint (M6).
-- Accessibility (M6): Windows contrast themes, animation effects off, a live change of the Windows app theme, keyboard focus for every choice, clearer screen reader text, and a first window that fits the screen at any display scale.
-- The live view's column widths are remembered (M6).
-- The command palette (M5): Ctrl+K from any page to go to a page, show or end an app, open a Rewind span or spike, switch the look, the graphs or the alerts, refresh the startup list, delete history or quit, with matching that finds letters in order.
-- "Why is my PC slow?" (M4): eight fixed rules over the last 10 minutes (CPU busy, an app holding the CPU, memory or commit nearly full, browsers with many processes, the CPU slowed down, a busy GPU, Windows' own background work, a fresh start), each with the apps involved, what was checked, and the spikes Rewind recorded.
-- Alerts (M4): off by default; an app using a lot of CPU, memory nearly full, a busy GPU, or a slowed CPU, with thresholds to choose, quiet for 30 minutes per cause, and a click opens the answer.
-- The Startup page (M3): each start of Windows from the event log (firmware, Windows, sign-in, each startup app) on a timeline, compared with the usual time of starts of the same kind, without admin rights. Starts are kept in `%LOCALAPPDATA%\Seismo\boots.txt`.
-- Startup entries from Run keys, Startup folders, Store apps and tasks at sign-in: turn them off or on the way Task Manager does, or start them 60 seconds after sign-in with a per-user task in Task Scheduler (folder `\Seismo`); every change can be undone.
-- Rewind (M2): a drum chart of CPU, memory and GPU for the last hour, 6 hours, 24 hours, 3 days or 7 days, with the apps at any moment, gaps where nothing was recorded, and events for spikes of 90% or more lasting 30 seconds, with the app behind each.
-- A history store of Seismo's own: one-second detail for the last hours, minute summaries for the retention period (24 hours by default), checksums on every record, and a 64 MB cap.
-- Seismo keeps recording in the notification area when its window is closed, can start there with Windows, and runs as a single copy.
-- Settings: Record history, Keep history for, Keep recording when the window is closed, Start with Windows, and Delete history.
-- Seismo's own icon in the title bar, the taskbar and the notification area.
-- Live view (M1): processes grouped by app, in Apps, Background processes and Windows processes sections, with app icons and process counts.
-- CPU, memory and GPU for each app and for the whole PC, with live graphs and heat colours.
-- End task and end process tree, with protected system processes and a check that a process ID was not reused.
-- Right-click menu: priority, open file location, copy name, PID, path or command line, and a details pane.
-- Filter by name, service or PID; keyboard control; resizable, sortable columns.
-- Light and dark themes, and a settings page saved in `%APPDATA%\Seismo\settings.ini`.
+**Live view**
 
-### Removed
+- Processes grouped by app, in Apps, Background processes and Windows processes sections, like Task Manager, with app icons and process counts. Each `svchost` shows its service names.
+- CPU, memory and GPU for each app and for the whole PC, with live graphs and heat colours behind busy numbers.
+- End task and end process tree, with confirmation. Protected system processes cannot be ended by accident, and Seismo checks that a process ID was not reused before ending it.
+- A right-click menu: priority, open file location, copy name, PID, path or command line, and a details pane.
+- Filter by name, service or PID; sortable columns whose widths are remembered.
 
-- The empty Ports and Services pages, which were never built: Task Manager already starts and stops services.
+**Rewind**
+
+- A recorded chart of CPU, memory and GPU for the last hour, 6 hours, 24 hours, 3 days or 7 days. Go back to any moment with the mouse or the arrow keys and see which apps were using the PC then.
+- Spikes of 90% or more lasting 30 seconds are marked as events with the app behind each; [ and ] jump between them. Gaps show where nothing was recorded.
+- Seismo keeps recording in the notification area when its window is closed, and "Start with Windows" starts it there at sign-in.
+- Its own history store: one-second detail for the last hours, minute summaries for 24 hours (or 3 or 7 days), a checksum on every record, and never more than 64 MB.
+
+**Startup**
+
+- Each start of Windows from the Windows event log, without admin rights: firmware, Windows up to the sign-in screen, sign-in to the desktop, and every startup app on a timeline, compared with the usual time of starts of the same kind.
+- Every startup entry (Run keys, Startup folders, Store apps, tasks at sign-in) can be turned off or on the way Task Manager does it, or started 60 seconds after sign-in. Every change can be undone.
+
+**"Why is my PC slow?" and alerts**
+
+- A plain answer from eight fixed rules over the last 10 minutes: the CPU busy and who uses it, one app holding the CPU, memory or commit nearly full, browsers with many processes, the CPU slowed down, a busy GPU, Windows' own background work, and a fresh start. Each answer names the apps involved, lists what was checked, and links the spikes Rewind recorded. No AI and no internet.
+- Alerts, off by default: an app using a lot of CPU, memory nearly full, a busy GPU or a slowed CPU, with thresholds to choose and at most one notification per cause every 30 minutes.
+
+**Everywhere**
+
+- The command palette: Ctrl+K from any page to go to a page, show or end an app, open a Rewind span or spike, change a setting, refresh the startup list, delete history or quit.
+- Light (paper) and dark (graphite) looks that can follow Windows, and Settings saved in `%APPDATA%\Seismo\settings.ini`.
+- Accessibility: Windows contrast themes, animation effects turned off, display scale up to 200%, keyboard focus on every control, and names for screen readers. See [accessibility](docs/accessibility.md).
+- An About section in Settings with the version, the licenses and About Slint.
+
+**Install**
+
+- `Seismo-0.1.0-x64-setup.exe`: a per-user installer that needs no admin rights. An update closes a running Seismo first so its history is written. The uninstaller offers to undo delayed startup apps and asks before deleting history and settings.
+- `Seismo-0.1.0-x64-portable.zip`: Seismo without installing.
+- Both include `THIRD-PARTY-NOTICES.txt`, and the release lists their SHA-256 checksums. They are not code-signed yet.

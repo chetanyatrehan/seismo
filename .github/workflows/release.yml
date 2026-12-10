@@ -43,8 +43,6 @@ jobs:
         run: |
           rustup toolchain install
           rustup show active-toolchain
-          # The standard library's copyright notices, for THIRD-PARTY-NOTICES.txt.
-          rustup component add rust-docs
 
       - name: Check that the tag matches the version in Cargo.toml
         if: startsWith(github.ref, 'refs/tags/v')
@@ -94,7 +92,8 @@ jobs:
   draft:
     name: Create the draft release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Only a pushed tag drafts a release; a run started by hand only builds.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -113,7 +112,10 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          gh release create "$TAG" --draft --verify-tag \
+          # Versions before 1.0.0, and ones such as 1.1.0-rc.1, are marked as pre-releases.
+          prerelease=
+          case "$TAG" in v0.*|*-*) prerelease=--prerelease ;; esac
+          gh release create "$TAG" --draft --verify-tag $prerelease \
             --title "Seismo ${TAG#v}" \
             --notes-file release-notes.md \
             ./*.exe ./*.zip SHA256SUMS.txt
