@@ -4,7 +4,10 @@ All notable changes to Seismo are listed here. The format follows [Keep a Change
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- The website, [seismoapp.vercel.app](https://seismoapp.vercel.app): a tour of every part of Seismo, downloads with checksums, the performance budget and a manual. Its source is in `site/`, and CI checks its pages and links.
+- A README with a banner, a preview and build instructions, and a roadmap for 1.0.0.
 
 ## 0.1.0 - 2026-12-10
 
