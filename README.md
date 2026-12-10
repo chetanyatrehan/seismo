@@ -2,7 +2,9 @@
 
 An open-source task manager for Windows that opens instantly, uses very little memory, and can tell you what slowed your PC down, even after it happened.
 
-> **Status: pre-release.** 0.1.0 is the first release: the live view, Rewind, the Startup page, "Why is my PC slow?", alerts and the command palette all work. Before 1.0.0 come the website, the repository going public and code signing. Progress is tracked in [ROADMAP.md](ROADMAP.md); changes are in [CHANGELOG.md](CHANGELOG.md).
+**Website:** [seismoapp.vercel.app](https://seismoapp.vercel.app)
+
+> **Status: pre-release.** 0.1.0 is the first release: the live view, Rewind, the Startup page, "Why is my PC slow?", alerts and the command palette all work. Before 1.0.0 come the repository going public and code signing. Progress is tracked in [ROADMAP.md](ROADMAP.md); changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## What it does
 

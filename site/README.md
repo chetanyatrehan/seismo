@@ -1,6 +1,6 @@
 # Seismo's website
 
-Static pages, no build step and no dependencies: plain HTML, one stylesheet and two small scripts. Vercel serves this folder as it is.
+Live at [seismoapp.vercel.app](https://seismoapp.vercel.app). Static pages, no build step and no dependencies: plain HTML, one stylesheet and three small scripts. Vercel serves this folder as it is (project root: `site`, framework: Other, no build command).
 
 ## The concept
 

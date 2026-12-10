@@ -10,7 +10,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | M3 | Startup timeline from the event log, and startup entry management | Done: [startup design](docs/decisions/0003-startup.md), no admin rights needed |
 | M4 | "Why is my PC slow?" rules and alerts | Done: [rules and alerts](docs/decisions/0004-why-slow-and-alerts.md), no admin rights needed |
 | M5 | The command palette (developer tools dropped) | Done: [command palette](docs/decisions/0005-command-palette.md) |
-| M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | In progress: 0.1.0 pre-release with the [installer, zip and release workflow](docs/decisions/0006-release.md), [accessibility](docs/accessibility.md), [code signing options](docs/code-signing.md), and the [website](site/README.md), built and not deployed yet. Left: deploying the website, making the repository public, and 1.0.0 |
+| M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | In progress: 0.1.0 pre-release with the [installer, zip and release workflow](docs/decisions/0006-release.md), [accessibility](docs/accessibility.md), [code signing options](docs/code-signing.md), and the [website](https://seismoapp.vercel.app) ([source](site/README.md)). Left: making the repository public, and 1.0.0 |
 
 ## Changes to the plan
 
