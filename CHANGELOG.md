@@ -8,6 +8,8 @@ Nothing has been released yet.
 
 ### Added
 
+- "Why is my PC slow?" (M4): eight fixed rules over the last 10 minutes (CPU busy, an app holding the CPU, memory or commit nearly full, browsers with many processes, the CPU slowed down, a busy GPU, Windows' own background work, a fresh start), each with the apps involved, what was checked, and the spikes Rewind recorded.
+- Alerts (M4): off by default; an app using a lot of CPU, memory nearly full, a busy GPU, or a slowed CPU, with thresholds to choose, quiet for 30 minutes per cause, and a click opens the answer.
 - The Startup page (M3): each start of Windows from the event log (firmware, Windows, sign-in, each startup app) on a timeline, compared with the usual time of starts of the same kind, without admin rights. Starts are kept in `%LOCALAPPDATA%\Seismo\boots.txt`.
 - Startup entries from Run keys, Startup folders, Store apps and tasks at sign-in: turn them off or on the way Task Manager does, or start them 60 seconds after sign-in with a per-user task in Task Scheduler (folder `\Seismo`); every change can be undone.
 - Rewind (M2): a drum chart of CPU, memory and GPU for the last hour, 6 hours, 24 hours, 3 days or 7 days, with the apps at any moment, gaps where nothing was recorded, and events for spikes of 90% or more lasting 30 seconds, with the app behind each.

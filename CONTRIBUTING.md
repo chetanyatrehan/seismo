@@ -47,7 +47,7 @@ These environment variables help when testing and measuring:
 | --- | --- |
 | `SEISMO_HISTORY_DIR` | Records into this folder instead of `%LOCALAPPDATA%\Seismo\History`, so tests do not touch your real history |
 | `SEISMO_THEME` | `light` or `dark` for this run, whatever the setting says |
-| `SEISMO_PAGE` | `rewind`, `startup` or `settings` opens that page first, for screenshots |
+| `SEISMO_PAGE` | `rewind`, `startup`, `why`, `alerts` or `settings` opens that page first, for screenshots |
 | `SEISMO_BOOTS_FILE` | Saves the starts of Windows to this file instead of `%LOCALAPPDATA%\Seismo\boots.txt` |
 | `SEISMO_STARTUP_LOG` | Writes start-up milestones, in ms, to this file |
 

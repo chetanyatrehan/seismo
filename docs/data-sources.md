@@ -25,7 +25,10 @@ Since M1, Seismo shows **CPU, memory and GPU** only. Disk and network were built
 | Disk active time and throughput | PDH `PhysicalDisk(*)\% Idle Time` and `Disk Bytes/sec` | Yes (documented) | Active time = 100% minus idle time, the same idea as Task Manager's "Active time". Not used since M1. |
 | Network totals | `GetIfTable2` (bytes per network adapter) | Yes (documented) | Not used since M1. Reading these counters needs no internet connection; Seismo still makes no network connections. |
 | GPU per process | PDH `GPU Engine(*)\Utilization Percentage` and `GPU Process Memory(*)\Dedicated Usage` | **Yes** | The instance names contain the PID. A process's GPU use is its busiest engine, like Task Manager. Opening the PDH query takes about 300 ms, so the GPU counters are read on a background thread every second and never slow down start-up. Idle CPU with GPU sampling on is about 0.1%. |
-| CPU speed and limit | `CallNtPowerInformation(ProcessorInformation)` | **Yes** | A limit below the max hints at thermal or power throttling. The "current" value is not exact on modern CPUs, so Seismo only uses it as a hint, together with PDH `Processor Information(*)\% Processor Performance`. |
+| CPU speed | PDH `\Processor Information(_Total)\% Processor Performance`: the speed as a share of the normal (base) speed | **Yes** | Used since M4 to tell when Windows or the firmware slows the CPU down. Over 100% with turbo. |
+| Power source | `GetSystemPowerStatus`: on battery, battery saver | **Yes** | Used since M4 to explain a slowed CPU. |
+| Uptime | `GetTickCount64` | **Yes** | Used since M4 for "Windows just started". |
+| CPU temperature | WMI `MSAcpi_ThermalZoneTemperature` | **No: "Access denied"** | Not used. Seismo names heat only as a possible cause. |
 
 ## Data that needs admin
 

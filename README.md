@@ -2,7 +2,7 @@
 
 An open-source task manager for Windows that opens instantly, uses very little memory, and can tell you what slowed your PC down, even after it happened.
 
-> **Status: early development.** The live view, Rewind and the Startup page work (milestones M1 to M3). There is nothing to download yet. Progress is tracked in [ROADMAP.md](ROADMAP.md).
+> **Status: early development.** The live view, Rewind, the Startup page and "Why is my PC slow?" work (milestones M1 to M4). There is nothing to download yet. Progress is tracked in [ROADMAP.md](ROADMAP.md).
 
 ## What it does
 
@@ -10,11 +10,12 @@ An open-source task manager for Windows that opens instantly, uses very little m
 - **Rewind.** A recorded chart of CPU, memory and GPU for the last 24 hours (3 or 7 days in Settings). Click, drag or use the arrow keys to go back to any moment and see which apps were using the PC then. Spikes (90% or more for 30 seconds) are marked as events with the app behind them, and [ and ] jump between them. The last hour keeps every second; older history keeps a summary per minute, so 24 hours take about 3 MB.
 - **Keeps recording in the background.** Closing the window leaves Seismo in the notification area, where it records without drawing anything (about 8 MB of memory). "Start with Windows" in Settings starts it there at sign-in, so the history has no gaps.
 - **Startup.** How long each start of the PC took, from the Windows event log and without admin rights: firmware, Windows up to the sign-in screen, sign-in to the desktop, and every startup app with how long Windows took to start it, on a timeline. The time spent typing a PIN is shown but never counted. Each start is compared with the usual time of starts of the same kind (a cold boot and a Fast Startup are not comparable). Every startup entry (Run keys, Startup folders, Store apps, tasks at sign-in) can be turned off or on the way Task Manager does it, or started 60 seconds after sign-in, and every change can be undone.
+- **"Why is my PC slow?"** A plain answer from fixed rules, checked every second: the CPU busy and who uses it, one app holding the CPU for minutes, memory nearly full and who holds it, browsers with many processes, the CPU slowed down on battery or when hot, a busy GPU, and Windows' own work (Windows Update, Defender, Search) named as such. Each answer names the apps involved with a button to show them in the live view, lists what was checked, and links the spikes Rewind recorded. No AI and no internet.
+- **Alerts.** A quiet Windows notification when an app uses a lot of CPU for a while, memory is nearly full, the GPU stays busy or the CPU is slowed down. Off by default, with thresholds to choose, at most once every 30 minutes per cause, and silent during Do not disturb.
 - **Safe by default.** Protected system processes cannot be ended by accident, and Seismo checks that a process is still the same one before ending it, because Windows reuses process IDs. Seismo runs without admin rights.
 
 ## What it will do
 
-- **"Why is my PC slow?"** Plain-language answers from fixed rules, for example "Windows Update has been using 40% of your CPU for 10 minutes". No AI and no internet.
 - **Developer tools.** See which process is listening on a port, end it in one click, and start or stop services.
 - **Keyboard first.** Press / to filter, arrow keys to move, Del to end a task (all work now), and Ctrl+K for the command palette (planned).
 

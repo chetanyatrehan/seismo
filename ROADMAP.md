@@ -8,7 +8,7 @@ Seismo is built in seven milestones. The first public release is 1.0.0, at the e
 | M1 | Live view: processes grouped by app, core metrics, end task, filter, protected-process rules, and tests for the collector | Done: CPU, memory and GPU; [measured numbers](README.md#performance-budget) |
 | M2 | Rewind: the history store with retention, the timeline, and automatic events | Done: [history store](docs/decisions/0002-history-store.md), recording from the notification area |
 | M3 | Startup timeline from the event log, and startup entry management | Done: [startup design](docs/decisions/0003-startup.md), no admin rights needed |
-| M4 | "Why is my PC slow?" rules and alerts | Planned |
+| M4 | "Why is my PC slow?" rules and alerts | Done: [rules and alerts](docs/decisions/0004-why-slow-and-alerts.md), no admin rights needed |
 | M5 | Developer tools (listening ports, services) and the command palette | Planned |
 | M6 | Design polish, accessibility pass, performance budget met and documented, installer and portable release, website, then 1.0.0 | Planned |
 
