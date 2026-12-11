@@ -5,10 +5,10 @@
   <style>html{background:#e9e6df}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Performance: Seismo</title>
-  <meta name="description" content="Seismo opens in 143 ms, uses 15 MB of memory while recording and 0.14% of the CPU while idle. How it was measured.">
+  <meta name="description" content="Seismo opens in 135 ms, uses 15 MB of memory while recording and 0.15% of the CPU while idle. How it was measured.">
   <meta name="theme-color" content="#e9e6df">
   <meta property="og:title" content="Performance: Seismo">
-  <meta property="og:description" content="Seismo opens in 143 ms, uses 15 MB of memory while recording and 0.14% of the CPU while idle. How it was measured.">
+  <meta property="og:description" content="Seismo opens in 135 ms, uses 15 MB of memory while recording and 0.15% of the CPU while idle. How it was measured.">
   <meta property="og:type" content="website">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,10 +41,10 @@
 
     <div class="wrap">
       <div class="gauges">
-        <div class="gauge sheet"><span class="label">First frame drawn</span><b>143 ms</b><div class="scale" aria-hidden="true"><i style="width:72%"></i></div><span class="fine">Budget: under 200 ms</span></div>
+        <div class="gauge sheet"><span class="label">First frame drawn</span><b>135 ms</b><div class="scale" aria-hidden="true"><i style="width:68%"></i></div><span class="fine">Budget: under 200 ms</span></div>
         <div class="gauge sheet"><span class="label">Memory while recording</span><b>15 MB</b><div class="scale" aria-hidden="true"><i style="width:50%"></i></div><span class="fine">Budget: under 30 MB</span></div>
-        <div class="gauge sheet"><span class="label">CPU while idle</span><b>0.14%</b><div class="scale" aria-hidden="true"><i style="width:28%"></i></div><span class="fine">Budget: under 0.5%</span></div>
-        <div class="gauge sheet"><span class="label">Memory in the background</span><b>8.5 MB</b><div class="scale" aria-hidden="true"><i style="width:28%"></i></div><span class="fine">Budget: under 30 MB</span></div>
+        <div class="gauge sheet"><span class="label">CPU while idle</span><b>0.15%</b><div class="scale" aria-hidden="true"><i style="width:30%"></i></div><span class="fine">Budget: under 0.5%</span></div>
+        <div class="gauge sheet"><span class="label">Memory in the background</span><b>8.4 MB</b><div class="scale" aria-hidden="true"><i style="width:28%"></i></div><span class="fine">Budget: under 30 MB</span></div>
       </div>
     </div>
 
@@ -52,15 +52,15 @@
       <div class="wrap">
         <div class="section-head">
           <span class="label">Readings</span>
-          <h2>Seismo 0.1.0, measured.</h2>
+          <h2>Seismo 1.0.0, measured.</h2>
         </div>
         <div class="table-scroll">
           <table class="table">
-            <thead><tr><th>Reading</th><th>Budget</th><th>0.1.0</th><th>Notes</th></tr></thead>
+            <thead><tr><th>Reading</th><th>Budget</th><th>1.0.0</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td>First frame drawn</td><td>under 200 ms</td><td class="num">143 ms</td><td>The median of 10 starts, from launch to the first full frame with real data. Windows 11 adds its own short opening animation to every app.</td></tr>
-              <tr><td>Memory with history recording</td><td>under 30 MB</td><td class="num">15 MB</td><td>Private working set with the window open; 8.5 MB in the notification area.</td></tr>
-              <tr><td>CPU while idle</td><td>under 0.5%</td><td class="num">0.14%</td><td>Of all CPUs, sampling every second, over a minute; 0.06% in the notification area.</td></tr>
+              <tr><td>First frame drawn</td><td>under 200 ms</td><td class="num">135 ms</td><td>The median of 10 starts, from launch to the first full frame with real data. Windows 11 adds its own short opening animation to every app.</td></tr>
+              <tr><td>Memory with history recording</td><td>under 30 MB</td><td class="num">15 MB</td><td>Private working set with the window open; 8.4 MB in the notification area.</td></tr>
+              <tr><td>CPU while idle</td><td>under 0.5%</td><td class="num">0.15%</td><td>Of all CPUs, sampling every second, over a minute; 0.07% in the notification area.</td></tr>
               <tr><td>History on disk</td><td>small and capped</td><td class="num">3 MB/day</td><td>About 1.2 MB per hour of one-second detail, kept for 2 hours, and 0.5 MB per day of minute summaries. Never more than 64 MB.</td></tr>
               <tr><td>Download</td><td></td><td class="num">5.2 MB</td><td>The installer; the portable zip is 6.5 MB. seismo.exe is one 12.7 MB file.</td></tr>
             </tbody>
@@ -91,7 +91,7 @@
     <div class="wrap">
       <div class="plate">
         <div><span class="k">Station</span><span class="station">SEISMO</span></div>
-        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v1.0.0">1.0.0</a>, latest release</span></div>
         <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
         <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
         <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>

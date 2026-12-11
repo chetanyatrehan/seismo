@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <style>html{background:#e9e6df}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download Seismo 0.1.0</title>
-  <meta name="description" content="Download Seismo 0.1.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
+  <title>Download Seismo 1.0.0</title>
+  <meta name="description" content="Download Seismo 1.0.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
   <meta name="theme-color" content="#e9e6df">
-  <meta property="og:title" content="Download Seismo 0.1.0">
-  <meta property="og:description" content="Download Seismo 0.1.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
+  <meta property="og:title" content="Download Seismo 1.0.0">
+  <meta property="og:description" content="Download Seismo 1.0.0 for Windows 10 and 11: a per-user installer or a portable zip, with SHA-256 checksums.">
   <meta property="og:type" content="website">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,8 +35,8 @@
 
     <div class="wrap page-head">
       <span class="eyebrow">CH.2 · Download</span>
-      <h1>Seismo 0.1.0</h1>
-      <p class="lead">A pre-release for Windows 10 and 11, 64-bit. Free and open source. Both files hold the same Seismo; pick how you want it on your PC.</p>
+      <h1>Seismo 1.0.0</h1>
+      <p class="lead">The first stable release, for Windows 10 and 11, 64-bit. Free and open source. Both files hold the same Seismo; pick how you want it on your PC.</p>
     </div>
 
     <div class="wrap">
@@ -44,16 +44,16 @@
         <div class="file sheet">
           <div class="file-head"><span class="label">Recommended</span><h2>Installer</h2></div>
           <p>Installs Seismo for you only, without admin rights, into your user folder. Adds it to the Start menu, and removes it cleanly from Settings, Apps.</p>
-          <div class="actions"><a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-setup.exe">Download installer <small>5.2 MB</small></a></div>
-          <span class="label">Seismo-0.1.0-x64-setup.exe</span>
-          <div class="copy"><code id="sha-setup">bbd37d8bfc3004952211f70d429392a353a68c7285a336179ae4e128a8fa4c78</code><button type="button" data-copy="sha-setup">Copy SHA-256</button></div>
+          <div class="actions"><a class="btn primary" href="https://github.com/chetanyatrehan/seismo/releases/download/v1.0.0/Seismo-1.0.0-x64-setup.exe">Download installer <small>5.2 MB</small></a></div>
+          <span class="label">Seismo-1.0.0-x64-setup.exe</span>
+          <div class="copy"><code id="sha-setup">14af44f82c65d55da65536dc9c1387497ae8363699c6347c5545b280c13a47df</code><button type="button" data-copy="sha-setup">Copy SHA-256</button></div>
         </div>
         <div class="file sheet">
           <div class="file-head"><span class="label">No install</span><h2>Portable zip</h2></div>
           <p>Unzip anywhere and open <code>seismo.exe</code>. Nothing is installed; delete the folder to remove it. Settings and history are kept in your user profile either way.</p>
-          <div class="actions"><a class="btn" href="https://github.com/chetanyatrehan/seismo/releases/download/v0.1.0/Seismo-0.1.0-x64-portable.zip">Download zip <small>6.5 MB</small></a></div>
-          <span class="label">Seismo-0.1.0-x64-portable.zip</span>
-          <div class="copy"><code id="sha-zip">8aaee3e7059803b6df296ee9cb472b673f45f15fdf2c6fa7cd2860ecbd4a356c</code><button type="button" data-copy="sha-zip">Copy SHA-256</button></div>
+          <div class="actions"><a class="btn" href="https://github.com/chetanyatrehan/seismo/releases/download/v1.0.0/Seismo-1.0.0-x64-portable.zip">Download zip <small>6.5 MB</small></a></div>
+          <span class="label">Seismo-1.0.0-x64-portable.zip</span>
+          <div class="copy"><code id="sha-zip">04a12a99c3f93030307e1a5854f6faf8007e399f028f277519a9179f5ee80b6e</code><button type="button" data-copy="sha-zip">Copy SHA-256</button></div>
         </div>
       </div>
     </div>
@@ -70,15 +70,18 @@
             <span class="label">02 · Check the file</span>
             <h3>Compare the checksum</h3>
             <p>In PowerShell, in the folder you downloaded to:</p>
-            <div class="copy"><code id="hash-cmd">Get-FileHash .\Seismo-0.1.0-x64-setup.exe</code><button type="button" data-copy="hash-cmd">Copy</button></div>
+            <div class="copy"><code id="hash-cmd">Get-FileHash .\Seismo-1.0.0-x64-setup.exe</code><button type="button" data-copy="hash-cmd">Copy</button></div>
             <p class="fine" style="margin-top:10px">The Hash it prints must match the SHA-256 above, which the release page lists too.</p>
+            <p style="margin-top:14px">With the <a href="https://cli.github.com">GitHub CLI</a>, check where the file was built:</p>
+            <div class="copy"><code id="attest-cmd">gh attestation verify .\Seismo-1.0.0-x64-setup.exe --repo chetanyatrehan/seismo</code><button type="button" data-copy="attest-cmd">Copy</button></div>
+            <p class="fine" style="margin-top:10px">It shows the GitHub workflow run and the commit the file was built from.</p>
           </div>
           <div>
             <span class="label">03 · Requirements</span>
             <h3>What it needs</h3>
             <ul class="ticks">
               <li>Windows 10 or 11, 64-bit.</li>
-              <li>About 15 MB of memory with the window open, 8.5 MB in the background.</li>
+              <li>About 15 MB of memory with the window open, 8.4 MB in the background.</li>
               <li>No admin rights and no internet connection.</li>
             </ul>
           </div>
@@ -92,7 +95,7 @@
           <span class="label">Where it comes from</span>
           <div>
             <h2>Built from the source, in public.</h2>
-            <p class="lead" style="margin-top:14px">Both files are built by a GitHub Actions workflow from the tagged source, with no build cache, then checked and published. The <a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">release page</a> has the changes and the same checksums; the <a href="https://github.com/chetanyatrehan/seismo">source</a> is MIT licensed.</p>
+            <p class="lead" style="margin-top:14px">Both files are built by a GitHub Actions workflow from the tagged source, with no build cache, then checked and published, with a build attestation for each. The <a href="https://github.com/chetanyatrehan/seismo/releases/tag/v1.0.0">release page</a> has the changes and the same checksums; the <a href="https://github.com/chetanyatrehan/seismo">source</a> is MIT licensed.</p>
             <p class="fine">Seismo's interface is built with <a href="https://slint.dev">Slint</a>. The licenses of everything inside it are in THIRD-PARTY-NOTICES.txt, next to seismo.exe.</p>
           </div>
         </div>
@@ -104,7 +107,7 @@
     <div class="wrap">
       <div class="plate">
         <div><span class="k">Station</span><span class="station">SEISMO</span></div>
-        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v0.1.0">0.1.0</a>, pre-release</span></div>
+        <div><span class="k">Version</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/releases/tag/v1.0.0">1.0.0</a>, latest release</span></div>
         <div><span class="k">License</span><span class="v"><a href="https://github.com/chetanyatrehan/seismo/blob/main/LICENSE">MIT</a>, open source</span></div>
         <div><span class="k">Platform</span><span class="v">Windows 10 and 11</span></div>
         <div><span class="k">Network</span><span class="v">None. The app connects to nothing</span></div>
