@@ -28,7 +28,7 @@ Seismo is an open-source task manager for Windows that keeps recording. Like Tas
 </p>
 
 > [!NOTE]
-> **Pre-release.** Seismo 0.1.0 is the first release, and everything planned for 1.0.0 is in it. 1.0.0 follows once the first users have tried it. Changes are listed in [CHANGELOG.md](CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
+> **Seismo 1.0.0 is out.** [Download it](https://github.com/chetanyatrehan/seismo/releases/latest) for Windows 10 or 11. Changes are listed in [CHANGELOG.md](CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## Features
 
@@ -55,7 +55,7 @@ Download the latest release from the [website](https://seismoapp.vercel.app/down
 | `Seismo-<version>-x64-setup.exe` | Installs Seismo for your user only, without admin rights, with a Start menu shortcut. Remove it from Settings, Apps; the uninstaller asks whether to keep your history. |
 | `Seismo-<version>-x64-portable.zip` | No install: unzip it anywhere and open `seismo.exe`. |
 
-Seismo is not code-signed yet, so Windows may say "Windows protected your PC" the first time: click **More info**, then **Run anyway**. Each release lists the SHA-256 checksum of both files; check a download in PowerShell with `Get-FileHash .\Seismo-<version>-x64-setup.exe`. See [how releases are built](docs/decisions/0006-release.md) and [code signing](docs/code-signing.md).
+Seismo is not code-signed yet, so Windows may say "Windows protected your PC" the first time: click **More info**, then **Run anyway**. Each release lists the SHA-256 checksum of both files; check a download in PowerShell with `Get-FileHash .\Seismo-<version>-x64-setup.exe`. Each file also has a build attestation: `gh attestation verify .\Seismo-<version>-x64-setup.exe --repo chetanyatrehan/seismo` shows the workflow run and commit it was built from. See [how releases are built](docs/decisions/0006-release.md) and [code signing](docs/code-signing.md).
 
 ## Keyboard
 
@@ -71,13 +71,13 @@ All keys are in the [manual](https://seismoapp.vercel.app/manual/#keys).
 
 ## Performance
 
-Seismo has a budget, because a recorder is only useful if it is running when the slowdown happens. Measured for 0.1.0 with [`scripts/bench.ps1`](scripts/bench.ps1) on the release build, with history recording and the "Why is my PC slow?" rules running: the median of 10 starts, then a minute idle, on a mid-range Windows 11 laptop.
+Seismo has a budget, because a recorder is only useful if it is running when the slowdown happens. Measured for 1.0.0 with [`scripts/bench.ps1`](scripts/bench.ps1) on the release build, with history recording and the "Why is my PC slow?" rules running: the median of 10 starts, then a minute idle, on a mid-range Windows 11 laptop.
 
-| Reading | Budget | 0.1.0 |
+| Reading | Budget | 1.0.0 |
 | --- | --- | --- |
-| First frame drawn | under 200 ms | **143 ms** |
-| Memory while recording | under 30 MB | **15 MB** with the window open, **8.5 MB** in the notification area |
-| CPU while idle, sampling every second | under 0.5% | **0.14%** with the window open, **0.06%** in the notification area |
+| First frame drawn | under 200 ms | **135 ms** |
+| Memory while recording | under 30 MB | **15 MB** with the window open, **8.4 MB** in the notification area |
+| CPU while idle, sampling every second | under 0.5% | **0.15%** with the window open, **0.07%** in the notification area |
 | History on disk | small and capped | about 3 MB a day, never more than 64 MB |
 | Download | | 5.2 MB installer, 6.5 MB portable zip |
 

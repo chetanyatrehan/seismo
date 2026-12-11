@@ -66,7 +66,7 @@ SHA-256 checksums (also in ``SHA256SUMS.txt``):
 $($sumLines -join "`n")
 ``````
 
-In PowerShell: ``Get-FileHash .\$setup``. Both files were built from this tag by the [release workflow]($base/actions/workflows/release.yml) on GitHub's Windows runners.
+In PowerShell: ``Get-FileHash .\$setup``. Both files were built from this tag by the [release workflow]($base/actions/workflows/release.yml) on GitHub's Windows runners, and each has a build attestation that shows the workflow run and commit it came from: ``gh attestation verify .\$setup --repo $Repo``.
 "@
 [System.IO.File]::WriteAllText($Out, ($notes -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding $false))
 "Wrote $Out"

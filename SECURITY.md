@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Seismo is in pre-release. Security fixes go into the latest release only; there are no fixes for older versions. After 1.0.0, the latest 1.x release is supported.
+Security fixes go into the latest release only; there are no fixes for older versions.
 
 | Version | Supported |
 | --- | --- |
-| Latest 0.x pre-release | Yes |
-| Older releases | No |
+| Latest 1.x | Yes |
+| 0.x pre-releases | No |
 
 ## Reporting a vulnerability
 

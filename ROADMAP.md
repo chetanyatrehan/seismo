@@ -1,16 +1,13 @@
 # Roadmap
 
-Seismo was planned in seven milestones, M0 to M6. All of them are done except the last step of M6, 1.0.0. This page lists what comes next, what changed from the first plan, and what is not planned.
+Seismo was planned in seven milestones, M0 to M6, and all of them are done: 1.0.0 is the first stable release. This page lists what comes next, what changed from the first plan, and what is not planned.
 
-## Next: 1.0.0
+## Next
 
 | Step | Status |
 | --- | --- |
-| Make the repository public, with GitHub's security features on (secret scanning, push protection, private vulnerability reporting, Dependabot alerts, branch and tag protection) | In progress |
-| Build attestations on every release file, which GitHub turns on for public repositories | After the repository is public |
-| Feedback from the first users of 0.1.0, and the fixes it leads to | After the repository is public |
-| Apply to [SignPath Foundation](https://signpath.org) for free code signing (see [code signing](docs/code-signing.md)) | After the repository is public |
-| Release 1.0.0 with the same release workflow as 0.1.0, and update the website | Last |
+| Feedback from the first users of 1.0.0, and the fixes it leads to | Open: [report a problem](https://github.com/chetanyatrehan/seismo/issues) |
+| Apply to [SignPath Foundation](https://signpath.org) for free code signing (see [code signing](docs/code-signing.md)) | Planned |
 
 ## Later
 
@@ -28,7 +25,7 @@ Seismo was planned in seven milestones, M0 to M6. All of them are done except th
 | M3 | The startup timeline from the event log, and startup entry management | Done: [startup design](docs/decisions/0003-startup.md), no admin rights needed |
 | M4 | "Why is my PC slow?" rules and alerts | Done: [rules and alerts](docs/decisions/0004-why-slow-and-alerts.md), no admin rights needed |
 | M5 | The command palette | Done: [command palette](docs/decisions/0005-command-palette.md) |
-| M6 | Design polish, accessibility, the performance budget met and documented, the installer and portable release, the website, then 1.0.0 | 0.1.0 released: [installer, zip and release workflow](docs/decisions/0006-release.md), [accessibility](docs/accessibility.md), [performance](README.md#performance), the [website](https://seismoapp.vercel.app) ([source](site/README.md)). 1.0.0 is next |
+| M6 | Design polish, accessibility, the performance budget met and documented, the installer and portable release, the website, then 1.0.0 | Done: 0.1.0 pre-release and 1.0.0, [installer, zip and release workflow](docs/decisions/0006-release.md), [accessibility](docs/accessibility.md), [performance](README.md#performance), the [website](https://seismoapp.vercel.app) ([source](site/README.md)), the repository public with GitHub's security features on |
 
 ## Changes to the plan
 

@@ -4,10 +4,25 @@ All notable changes to Seismo are listed here. The format follows [Keep a Change
 
 ## Unreleased
 
-### Added
+Nothing yet.
+
+## 1.0.0 - 2026-12-11
+
+The first stable release. Seismo is an open-source task manager for Windows that keeps recording, so you can go back to the moment your PC slowed down and see which app did it. It opens in about 140 ms, uses about 15 MB of memory, needs no admin rights and never connects to the internet.
+
+### Highlights
+
+- **Live view.** Apps grouped the way you think of them, with CPU, memory and GPU, safe End task, priority, file location and details.
+- **Rewind.** Go back to any second of the last 24 hours (or 3 or 7 days) and see which apps were busy; spikes are marked with the app behind them.
+- **Startup.** How long each start of Windows took and which startup apps slowed it, from the event log without admin rights; turn entries off or start them a minute later, and undo any change.
+- **"Why is my PC slow?"** A plain answer from fixed rules, naming the apps involved. No AI and no internet.
+- **Alerts**, off by default, the **command palette** (Ctrl+K), contrast themes, display scaling and screen reader support.
+- A per-user **installer** and a **portable zip**, with SHA-256 checksums and, from this release on, a build attestation for each file.
+
+### Added since 0.1.0
 
 - The website, [seismoapp.vercel.app](https://seismoapp.vercel.app): a tour of every part of Seismo, downloads with checksums, the performance budget and a manual. Its source is in `site/`, and CI checks its pages and links.
-- A README with a banner, a preview and build instructions, and a roadmap for 1.0.0.
+- A README with a banner, a preview and build instructions, a roadmap, a code of conduct and an up-to-date security policy.
 
 ### Security
 
